@@ -10,6 +10,7 @@ import {
 	installId,
 	isConsentPageDue,
 	turnOffUsageData,
+	turnOnUsageDataAgain,
 	usageDataAllowed,
 } from '@/utils/extension-analytics';
 
@@ -163,6 +164,33 @@ describe('on Firefox', () => {
 		await allowUsageData();
 		await analytics().track('popup_opened');
 		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});
+
+describe('turnOnUsageDataAgain', () => {
+	it('works for a user who allowed it before', async () => {
+		await allowUsageData();
+		await turnOffUsageData();
+		expect(await turnOnUsageDataAgain()).toBe(true);
+		expect(await usageDataAllowed.getValue()).toBe(true);
+	});
+
+	it('refuses, so that the question is asked, when it was never allowed', async () => {
+		expect(await turnOnUsageDataAgain()).toBe(false);
+		expect(await usageDataAllowed.getValue()).toBeNull();
+	});
+
+	it('refuses after the data was deleted', async () => {
+		await allowUsageData();
+		await deleteUsageData(URL_BASE);
+		expect(await turnOnUsageDataAgain()).toBe(false);
+	});
+
+	it('refuses when the Firefox permission was taken back', async () => {
+		onFirefox([]);
+		await allowUsageData();
+		await turnOffUsageData();
+		expect(await turnOnUsageDataAgain()).toBe(false);
 	});
 });
 

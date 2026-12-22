@@ -282,3 +282,36 @@ h3 {
 #failures summary {
 	color: #c4122f;
 }
+
+.usage {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: center;
+	border-top: 1px solid var(--gray);
+	margin-top: 16px;
+	padding-top: 12px;
+	font-size: 11px;
+	color: #6a6f73;
+}
+
+.usage-switch {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+}
+
+.usage-switch input {
+	margin: 0;
+	accent-color: var(--primary);
+}
+
+#usage-status {
+	flex-basis: 100%;
+	margin: 0;
+}
+
+#usage-status:not(:empty) {
+	margin-top: 6px;
+}

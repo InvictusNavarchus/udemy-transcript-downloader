@@ -62,5 +62,10 @@ export interface PageInfo {
 	/** The course this tab is downloading right now, if any. */
 	runningCourseId: number | null;
 }
-/** Messages from a content script to the background script. */
-export type BackgroundMessage = { action: 'SET_BADGE'; text: string; color: string };
+
+/** Messages to the background script. */
+export type BackgroundMessage =
+	/** From a content script, for its tab. */
+	| { action: 'SET_BADGE'; text: string; color: string }
+	/** From the popup; answered with whether the data was deleted. */
+	| { action: 'DELETE_USAGE_DATA' };

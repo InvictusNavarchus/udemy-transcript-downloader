@@ -73,6 +73,18 @@ export const allowUsageData = async (): Promise<boolean> => {
 };
 
 /**
+ * Turns usage data back on for a user who allowed it before, without asking again.
+ * @returns false if the question has to be asked: they never allowed it, deleted their data since,
+ *   or took back Firefox's permission
+ */
+export const turnOnUsageDataAgain = async (): Promise<boolean> => {
+	const [id, permissions] = await Promise.all([installId.getValue(), dataPermissions()]);
+	if (!id || !permissions.usage) return false;
+	await usageDataAllowed.setValue(true);
+	return true;
+};
+
+/**
  * Whether an update should open the page with the question: only for users who never saw it, and
  * only where the answer can be yes.
  */

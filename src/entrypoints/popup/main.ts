@@ -4,6 +4,7 @@ import { formatBytes } from '@/utils/helpers';
 import { failedLectures, isActiveStatus, isInterrupted } from '@/utils/status';
 import { deleteCourseState, listCourseStates, preferredLanguage, stateSize } from '@/utils/storage';
 import type { CaptionLanguage, MessagePayload, PageInfo, ProcessingState } from '@/utils/types';
+import { setUpUsageData } from './usage-data';
 
 // Helper for safe element retrieval
 function getElement<T extends HTMLElement>(id: string): T {
@@ -51,8 +52,7 @@ type ActivePage =
 	| { kind: 'notice'; message: string }
 	| { kind: 'course'; tabId: number; courseId: number; courseTitle: string };
 
-async function detectActivePage(): Promise<ActivePage> {
-	const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+async function detectActivePage(tab: Tab | undefined): Promise<ActivePage> {
 	if (tab?.id === undefined || !tab.url?.startsWith('https://www.udemy.com/course/')) {
 		return { kind: 'notice', message: 'Open a Udemy course you are enrolled in to download its transcripts.' };
 	}
@@ -343,7 +343,19 @@ async function sendToTab(tabId: number, message: MessagePayload) {
 
 // --- State and refresh ---
 
-const page = await detectActivePage();
+const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
+/** Nothing may be reported from a private window; when in doubt, treat it as one. */
+const isPrivate = activeTab?.incognito ?? true;
+void setUpUsageData(
+	{
+		section: getElement<HTMLElement>('usage'),
+		toggle: getElement<HTMLInputElement>('usage-switch'),
+		remove: getElement<HTMLButtonElement>('btn-delete-data'),
+		status: getElement<HTMLElement>('usage-status'),
+	},
+	isPrivate,
+);
+const page = await detectActivePage(activeTab);
 let courses: ProcessingState[] = [];
 let loops = new Map<number, Tab>();
 let lastStatuses = '';

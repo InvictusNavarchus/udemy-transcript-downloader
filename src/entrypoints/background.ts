@@ -1,5 +1,6 @@
 import { defineBackground } from '#imports';
-import { consentPageShown, installedOn, isConsentPageDue } from '@/utils/extension-analytics';
+import { ANALYTICS_URL } from '@/app.config';
+import { consentPageShown, deleteUsageData, installedOn, isConsentPageDue } from '@/utils/extension-analytics';
 import { removeLegacyState } from '@/utils/storage';
 import type { BackgroundMessage } from '@/utils/types';
 
@@ -27,7 +28,11 @@ export default defineBackground(() => {
 	// Content scripts cannot use the action API, so they send their badge here. It is set for the
 	// sending tab only: each tab shows the course it downloads, and the browser drops a tab's badge
 	// when the tab navigates to another page.
-	browser.runtime.onMessage.addListener((message: BackgroundMessage, sender) => {
+	browser.runtime.onMessage.addListener((message: BackgroundMessage, sender, sendResponse) => {
+		if (message.action === 'DELETE_USAGE_DATA') {
+			deleteUsageData(ANALYTICS_URL).then(sendResponse, () => sendResponse(false));
+			return true; // Keeps the channel open for the asynchronous sendResponse.
+		}
 		const tabId = sender.tab?.id;
 		if (message.action !== 'SET_BADGE' || tabId === undefined) return;
 		void browser.action.setBadgeText({ tabId, text: message.text });

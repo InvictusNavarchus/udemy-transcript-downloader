@@ -66,6 +66,7 @@ The download runs in the course's tab, so keep that tab open until it finishes.
   - **Delete** asks for a second click, and is unavailable while a tab is downloading that course
   - A running course has **Pause**, which also works when Udemy has moved that tab to another course page while it keeps downloading
 - The popup shows the download's log (the last 50 entries)
+- **Send usage data** and **Delete my data** control the [usage data](#-usage-data)
 
 ## 📝 File Output Format
 
@@ -108,7 +109,18 @@ The extension requests minimal permissions:
 | `activeTab`                                 | Detect active Udemy page                                                                                                              |
 | `host_permissions: https://www.udemy.com/*` | API access to Udemy services                                                                                                          |
 
-Transcripts and course details never leave your browser. The extension only talks to Udemy, unless you allow it to send usage data. It asks once, and sends nothing before you click **Allow**.
+Transcripts and course details never leave your browser. The extension only talks to Udemy, unless you allow it to send [usage data](#-usage-data).
+
+## 📊 Usage Data
+
+The extension can send usage data to its developer, to show whether it works and what to improve. **It is off until you click Allow** on the welcome page.
+
+- **What is sent**: when you use the popup and its buttons, whether downloads work and the kind of error if not, the transcript language, and rough sizes and durations. Each report includes a random ID, the install date, your country, browser, system, language and extension version
+- **What is never sent**: course or lecture names, links or IDs, transcripts, your Udemy account, or anything from private windows
+- **Turning it off**: use **Send usage data** in the popup. This is not reported
+- **Deleting it**: **Delete my data** in the popup deletes everything sent from your installation and turns sending off. Do this before uninstalling: the random ID is removed with the extension, and without it your data can't be found
+
+Details: [privacy page](https://extension-analytics.navarchus.dev/privacy/udemy-transcript). On Firefox this needs version 140 or later; older versions never send anything.
 
 ## ⚠️ Limitations
 
