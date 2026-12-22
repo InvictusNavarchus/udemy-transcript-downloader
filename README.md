@@ -108,7 +108,7 @@ The extension requests minimal permissions:
 | `activeTab`                                 | Detect active Udemy page                                                                                                              |
 | `host_permissions: https://www.udemy.com/*` | API access to Udemy services                                                                                                          |
 
-No data is sent to external servers except Udemy's official API.
+Transcripts and course details never leave your browser. The extension only talks to Udemy, unless you allow it to send usage data. It asks once, and sends nothing before you click **Allow**.
 
 ## ⚠️ Limitations
 

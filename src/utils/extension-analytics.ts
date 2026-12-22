@@ -72,6 +72,19 @@ export const allowUsageData = async (): Promise<boolean> => {
 	return true;
 };
 
+/**
+ * Whether an update should open the page with the question: only for users who never saw it, and
+ * only where the answer can be yes.
+ */
+export const isConsentPageDue = async (): Promise<boolean> => {
+	const [shown, answer, { supported }] = await Promise.all([
+		consentPageShown.getValue(),
+		usageDataAllowed.getValue(),
+		dataPermissions(),
+	]);
+	return !shown && answer === null && supported;
+};
+
 /** Stops sending. The install ID stays, so that the data already sent can still be deleted. */
 export const turnOffUsageData = (): Promise<void> => usageDataAllowed.setValue(false);
 

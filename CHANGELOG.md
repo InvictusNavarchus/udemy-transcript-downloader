@@ -9,6 +9,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - A welcome page opens on first install explaining how to pin the toolbar icon and start a download, and can be reopened anytime from the `?` button in the popup.
+- The extension can send the developer usage data, such as whether downloads work, if you allow it. It asks on the welcome page, which opens once after this update. Nothing is sent unless you click **Allow**, and course names and your Udemy account are never included.
 
 ### Fixed
 

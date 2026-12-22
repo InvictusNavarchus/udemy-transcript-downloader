@@ -88,7 +88,7 @@ The extension has three parts, which talk through messages and extension storage
 
 - **Content script** (`content.ts`) runs the download in the course's tab. It reads the course ID from the page, fetches the curriculum, then fetches each lecture's captions, converts them from VTT to Markdown and saves progress after every lecture, so a closed tab can resume from the last completed one. When all lectures are done, it builds the ZIP. It runs on every course page (`*://www.udemy.com/course/*`), not only the player, because Udemy moves between course pages without full page loads and a content script is only injected on a full load.
 - **Popup** (`popup/main.ts`) shows the state it reads from storage, updating as it changes, and sends the content script Start, Pause and Resume messages. A course whose status is still running while no open tab reports a running download is shown as Interrupted.
-- **Background** (`background.ts`) sets the toolbar badge for the content script, which cannot use the action API itself. On install or update it removes the single shared state older versions saved, and on fresh install it opens the welcome page (`welcome/index.html`).
+- **Background** (`background.ts`) sets the toolbar badge for the content script, which cannot use the action API itself. On install or update it removes the single shared state older versions saved. On fresh install it opens the welcome page (`welcome/index.html`), which also asks whether usage data may be sent; an update opens it once for users who were never asked.
 
 Each course has its own state (`local:course:<id>`), so different courses can download in different tabs. Only the tab running a download writes its state; Pause is a message to that tab.
 
@@ -99,6 +99,7 @@ A failed request is never treated as "no transcript": the lecture stays unfinish
 Opt-in usage data goes to a separate project, `extension-analytics` (a Cloudflare Worker). Its `design.md` is the contract: which events and fields exist, what must never be sent, and how deletion works. Change it, and deploy the Worker, before changing what the extension sends.
 
 - `utils/extension-analytics.ts`: the user's choice, the install ID, sending and deleting. It has nothing specific to this extension, so other extensions can copy it.
+- `utils/usage-events.ts`: the events this extension sends.
 - `app.config.ts`: the app name and the Worker's URL.
 
 Events pass through [`@wxt-dev/analytics`](https://wxt.dev/analytics), which forwards them to the background script. The module attaches the page's URL and title to every event and would create a user ID before the user is asked. `extension-analytics.ts` leaves out the first and prevents the second, and tests cover both. Don't use the module's `autoTrack()`: it sends the text and links of clicked elements.

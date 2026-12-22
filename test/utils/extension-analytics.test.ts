@@ -4,9 +4,11 @@ import { fakeBrowser } from 'wxt/testing/fake-browser';
 import {
 	allowUsageData,
 	analyticsConfig,
+	consentPageShown,
 	deleteUsageData,
 	installedOn,
 	installId,
+	isConsentPageDue,
 	turnOffUsageData,
 	usageDataAllowed,
 } from '@/utils/extension-analytics';
@@ -161,6 +163,27 @@ describe('on Firefox', () => {
 		await allowUsageData();
 		await analytics().track('popup_opened');
 		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});
+
+describe('isConsentPageDue', () => {
+	it('is true for a user who never saw the question', async () => {
+		expect(await isConsentPageDue()).toBe(true);
+	});
+
+	it('is false once the page was opened, even without an answer', async () => {
+		await consentPageShown.setValue(true);
+		expect(await isConsentPageDue()).toBe(false);
+	});
+
+	it.each([true, false])('is false after the user answered (%s)', async (answer) => {
+		await usageDataAllowed.setValue(answer);
+		expect(await isConsentPageDue()).toBe(false);
+	});
+
+	it('is false on Firefox before 140, where usage data cannot be allowed', async () => {
+		onFirefox(undefined);
+		expect(await isConsentPageDue()).toBe(false);
 	});
 });
 

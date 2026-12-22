@@ -73,6 +73,68 @@ body {
 	color: var(--muted);
 }
 
+.consent {
+	margin-bottom: 28px;
+	padding: 20px 22px;
+	border: 1px solid var(--primary);
+	border-radius: 10px;
+	background: var(--bg);
+}
+
+.consent h2 {
+	margin: 0 0 8px;
+	font-size: 16px;
+	line-height: 1.3;
+}
+
+.consent p {
+	margin: 0 0 12px;
+	font-size: 13px;
+}
+
+.consent a {
+	color: var(--primary);
+}
+
+.consent-actions {
+	display: flex;
+	gap: 10px;
+}
+
+/* Both answers look the same on purpose: neither is the "right" one. */
+.consent-actions button {
+	min-width: 110px;
+	padding: 8px 14px;
+	border: 1px solid var(--text);
+	border-radius: 5px;
+	background: var(--bg);
+	color: var(--text);
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.consent-actions button:hover {
+	background: var(--surface);
+}
+
+.consent-actions button:focus-visible {
+	outline: 2px solid var(--primary);
+	outline-offset: 2px;
+}
+
+.consent-actions button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.consent-result {
+	margin: 0 0 28px;
+	font-size: 13px;
+	color: var(--muted);
+}
+
 .diagram {
 	margin: 0 0 28px;
 	padding: 16px;

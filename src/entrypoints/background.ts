@@ -1,13 +1,27 @@
 import { defineBackground } from '#imports';
+import { consentPageShown, installedOn, isConsentPageDue } from '@/utils/extension-analytics';
 import { removeLegacyState } from '@/utils/storage';
 import type { BackgroundMessage } from '@/utils/types';
+
+/**
+ * Opens the welcome page for new users. It also asks whether usage data may be sent, so an update
+ * opens it once, at that question, for users who installed before the question existed.
+ */
+const openWelcomePage = async (reason: string) => {
+	if (reason === 'install') {
+		await installedOn.setValue(new Date().toISOString().slice(0, 10));
+	} else if (reason !== 'update' || !(await isConsentPageDue())) {
+		return;
+	}
+	await consentPageShown.setValue(true);
+	const hash = reason === 'install' ? '' : '#usage-data';
+	await browser.tabs.create({ url: `${browser.runtime.getURL('/welcome.html')}${hash}` });
+};
 
 export default defineBackground(() => {
 	browser.runtime.onInstalled.addListener((details) => {
 		void removeLegacyState();
-		if (details.reason === 'install') {
-			void browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
-		}
+		void openWelcomePage(details.reason);
 	});
 
 	// Content scripts cannot use the action API, so they send their badge here. It is set for the
