@@ -94,6 +94,17 @@ Each course has its own state (`local:course:<id>`), so different courses can do
 
 A failed request is never treated as "no transcript": the lecture stays unfinished, so Resume or Retry fetches it again.
 
+### Usage Data
+
+Opt-in usage data goes to a separate project, `extension-analytics` (a Cloudflare Worker). Its `design.md` is the contract: which events and fields exist, what must never be sent, and how deletion works. Change it, and deploy the Worker, before changing what the extension sends.
+
+- `utils/extension-analytics.ts`: the user's choice, the install ID, sending and deleting. It has nothing specific to this extension, so other extensions can copy it.
+- `app.config.ts`: the app name and the Worker's URL.
+
+Events pass through [`@wxt-dev/analytics`](https://wxt.dev/analytics), which forwards them to the background script. The module attaches the page's URL and title to every event and would create a user ID before the user is asked. `extension-analytics.ts` leaves out the first and prevents the second, and tests cover both. Don't use the module's `autoTrack()`: it sends the text and links of clicked elements.
+
+Development builds send nothing. To try it against a local Worker, start the dev server with its address, e.g. `WXT_ANALYTICS_URL=http://localhost:8787 bun run dev`. Production builds ignore it.
+
 ### Udemy Endpoints
 
 - `GET /api-2.0/courses/{courseId}/subscriber-curriculum-items/`: chapters, lectures and quizzes
