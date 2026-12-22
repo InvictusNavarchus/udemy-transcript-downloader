@@ -20,7 +20,7 @@
 		]
 	},
 	"hooks": {
-		"before:init": ["bun run compile", "bun run test"],
+		"before:init": ["bun run typecheck", "bun run test"],
 		"after:bump": ["bun run zip", "bun run zip:firefox"]
 	},
 	"plugins": {

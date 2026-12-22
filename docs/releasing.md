@@ -21,7 +21,7 @@ Preparing a release (writing the changelog, choosing the version, previewing) is
 3. **Check and preview** (agent or human):
 
    ```bash
-   bun run compile && bun run test
+   bun run typecheck && bun run test
    bun run release minor --dry-run   # or patch
    ```
 
@@ -45,7 +45,7 @@ Preparing a release (writing the changelog, choosing the version, previewing) is
 
 [`.release-it.json`](../.release-it.json) configures [release-it](https://github.com/release-it/release-it) and its [keep-a-changelog plugin](https://github.com/release-it/keep-a-changelog). `bun run release` reads a GitHub token from `gh auth token` and runs, in order:
 
-1. **Checks:** on `master`, clean working tree, then `bun run compile` and `bun run test`. A failure stops the release before anything changes.
+1. **Checks:** on `master`, clean working tree, then `bun run typecheck` and `bun run test`. A failure stops the release before anything changes.
 2. **Version bump** in `package.json`. WXT copies it into both manifests, so nothing else holds a version.
 3. **Changelog rollover:** `## [Unreleased]` becomes `## [0.3.0] - <date>`, a fresh empty `## [Unreleased]` goes above it, and the compare links at the bottom gain a line for the new version.
 4. **Build:** `bun run zip` and `bun run zip:firefox` write `.output/udemy-transcript-downloader-<version>-chrome.zip` and `-firefox.zip`. The Firefox build also writes a `-sources.zip`, which is not attached to the release (GitHub offers the tagged source already) but is what Firefox Add-ons asks for if the extension is ever submitted there.

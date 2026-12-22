@@ -54,7 +54,7 @@ How to set up, test and release the extension, and how it works inside. For what
 | `bun run build:firefox` | Build extension for Firefox                         |
 | `bun run zip`           | Create distributable ZIP (Chrome/Edge)              |
 | `bun run zip:firefox`   | Create distributable ZIP (Firefox)                  |
-| `bun run compile`       | Type-check TypeScript (no emit)                     |
+| `bun run typecheck`     | Type-check TypeScript (no emit)                     |
 | `bun run test`          | Run the Vitest suite once                           |
 | `bun run test:watch`    | Run Vitest in watch mode                            |
 | `bun run release`       | Cut a release (see [Releasing](#releasing))         |
@@ -64,7 +64,7 @@ How to set up, test and release the extension, and how it works inside. For what
 Always check for type errors when making changes:
 
 ```bash
-bun run compile
+bun run typecheck
 ```
 
 ## Testing
