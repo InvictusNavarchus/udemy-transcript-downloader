@@ -12,6 +12,7 @@ export interface UdemyCurriculumItem {
 	// Internal state
 	isCompleted?: boolean;
 	markdownContent?: string;
+	noTranscript?: boolean; // Set when the lecture is done but had no transcript in the chosen language
 	failedReason?: string; // Set while the last attempt failed; the lecture stays incomplete
 }
 
@@ -36,6 +37,9 @@ export interface ProcessingState {
 	status: 'running' | 'pausing' | 'paused' | 'completed' | 'error';
 	courseId: number;
 	courseTitle: string;
+	// Random, created at Start and kept through pause, resume and retry. Links the usage data events of
+	// one download, so it must never be derived from the course. Missing in states saved by older versions.
+	downloadId?: string;
 	language: string; // CaptionLanguage.code chosen at Start; Resume keeps it
 	languageLabel: string;
 	totalLectures: number;

@@ -2,6 +2,7 @@ import { defineContentScript } from '#imports';
 import { createDownloader } from '@/utils/download';
 import type { CaptionLanguage, MessagePayload, PageInfo } from '@/utils/types';
 import { courseTitleFromDocumentTitle, fetchCaptionLanguages, getCourseId } from '@/utils/udemy-api';
+import { trackEvent } from '@/utils/usage-events';
 
 export default defineContentScript({
 	// All course pages, not only /learn/lecture/*: Udemy navigates between course pages (landing,
@@ -11,7 +12,9 @@ export default defineContentScript({
 	async main() {
 		console.log('Udemy Downloader: Content Script Loaded');
 
-		const downloader = createDownloader();
+		const downloader = createDownloader((event, props) =>
+			trackEvent(event, props, browser.extension.inIncognitoContext),
+		);
 
 		// --- Message Listeners ---
 		// Per page load and course: the popup asks each time it opens on a course not yet started.

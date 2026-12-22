@@ -4,6 +4,7 @@ import { formatBytes } from '@/utils/helpers';
 import { failedLectures, isActiveStatus, isInterrupted } from '@/utils/status';
 import { deleteCourseState, listCourseStates, preferredLanguage, stateSize } from '@/utils/storage';
 import type { CaptionLanguage, MessagePayload, PageInfo, ProcessingState } from '@/utils/types';
+import { type Feature, type PageState, trackEvent } from '@/utils/usage-events';
 import { setUpUsageData } from './usage-data';
 
 // Helper for safe element retrieval
@@ -49,25 +50,34 @@ type Tab = Browser.tabs.Tab;
 
 /** The course open in the active tab, or why there is none. */
 type ActivePage =
-	| { kind: 'notice'; message: string }
+	| { kind: 'notice'; message: string; pageState: Exclude<PageState, 'ready'> }
 	| { kind: 'course'; tabId: number; courseId: number; courseTitle: string };
 
 async function detectActivePage(tab: Tab | undefined): Promise<ActivePage> {
 	if (tab?.id === undefined || !tab.url?.startsWith('https://www.udemy.com/course/')) {
-		return { kind: 'notice', message: 'Open a Udemy course you are enrolled in to download its transcripts.' };
+		return {
+			kind: 'notice',
+			message: 'Open a Udemy course you are enrolled in to download its transcripts.',
+			pageState: 'not_course_player',
+		};
 	}
 	let info: PageInfo;
 	try {
 		info = await browser.tabs.sendMessage(tab.id, { action: 'GET_PAGE' } satisfies MessagePayload);
 	} catch {
 		// No content script answered: the tab was open before the extension was installed or updated.
-		return { kind: 'notice', message: 'Reload this Udemy page, then open the extension again.' };
+		return {
+			kind: 'notice',
+			message: 'Reload this Udemy page, then open the extension again.',
+			pageState: 'needs_reload',
+		};
 	}
 	if (info.courseId === null) {
 		return {
 			kind: 'notice',
 			message:
 				'Open the course player (“Go to course”) to download transcripts. The course page itself has no lecture list to read.',
+			pageState: 'not_course_player',
 		};
 	}
 	return { kind: 'course', tabId: tab.id, courseId: info.courseId, courseTitle: info.courseTitle };
@@ -222,12 +232,24 @@ function courseRow(state: ProcessingState, loopTab: Tab | null, isActiveCourse: 
 			h('button', {
 				className: 'link',
 				textContent: 'Pause',
-				onclick: () => sendToTab(tabId, { action: 'PAUSE', courseId: state.courseId }),
+				onclick: () => {
+					trackFeature('pause');
+					void sendToTab(tabId, { action: 'PAUSE', courseId: state.courseId });
+				},
 			}),
 		);
 	}
 	if (hasTranscripts(state)) {
-		actions.append(h('button', { className: 'link', textContent: 'Save ZIP', onclick: () => saveZip(state) }));
+		actions.append(
+			h('button', {
+				className: 'link',
+				textContent: 'Save ZIP',
+				onclick: () => {
+					trackFeature('save_zip');
+					void saveZip(state);
+				},
+			}),
+		);
 	}
 	// A running loop would write the state straight back, so it has to be paused first.
 	if (!loopTab) {
@@ -239,6 +261,7 @@ function courseRow(state: ProcessingState, loopTab: Tab | null, isActiveCourse: 
 				onclick: async () => {
 					if (armedDelete === state.courseId) {
 						armedDelete = null;
+						trackFeature('delete_course');
 						await deleteCourseState(state.courseId);
 						return; // The storage change re-renders.
 					}
@@ -355,7 +378,9 @@ void setUpUsageData(
 	},
 	isPrivate,
 );
+const trackFeature = (feature: Feature) => trackEvent('feature_used', { feature }, isPrivate);
 const page = await detectActivePage(activeTab);
+trackEvent('popup_opened', { page_state: page.kind === 'course' ? 'ready' : page.pageState }, isPrivate);
 let courses: ProcessingState[] = [];
 let loops = new Map<number, Tab>();
 let lastStatuses = '';
@@ -402,6 +427,7 @@ browser.storage.onChanged.addListener((changes, area) => {
 });
 
 els.help.addEventListener('click', () => {
+	trackFeature('help');
 	void browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
 });
 
@@ -411,13 +437,20 @@ if (page.kind === 'course') {
 	// While pausing, the loop may be in another tab (Pause reaches every tab). Resume must go to
 	// that loop: sent to the active tab, it would start a second loop on the same course, and the
 	// two would overwrite each other's progress. With no loop anywhere, the active tab resumes.
-	els.resume.addEventListener('click', () =>
-		sendToTab(loops.get(page.courseId)?.id ?? page.tabId, { action: 'RESUME', courseId: page.courseId }),
-	);
-	els.pause.addEventListener('click', () => pauseEverywhere(page.courseId));
+	els.resume.addEventListener('click', () => {
+		// On a finished course this button is "Retry N failed".
+		trackFeature(current()?.status === 'completed' ? 'retry_failed' : 'resume');
+		void sendToTab(loops.get(page.courseId)?.id ?? page.tabId, { action: 'RESUME', courseId: page.courseId });
+	});
+	els.pause.addEventListener('click', () => {
+		trackFeature('pause');
+		void pauseEverywhere(page.courseId);
+	});
 	els.saveZip.addEventListener('click', () => {
 		const state = current();
-		if (state) void saveZip(state);
+		if (!state) return;
+		trackFeature('save_zip');
+		void saveZip(state);
 	});
 	els.switchTab.addEventListener('click', async () => {
 		const tab = loops.get(page.courseId);
