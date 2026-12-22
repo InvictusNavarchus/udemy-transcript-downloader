@@ -1,5 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { errorKind } from '@/utils/errors';
 import { vttToMarkdown } from '@/utils/helpers';
 import type { UdemyCaption, UdemyCurriculumItem } from '@/utils/types';
 import {
@@ -303,6 +304,53 @@ describe('fetchTranscript', () => {
 			kind: 'transcript',
 			markdown: vttToMarkdown(fixtureText('course-a', 'captions.vtt')),
 		});
+	});
+});
+
+describe('error kinds', () => {
+	const kindOf = (promise: Promise<unknown>) =>
+		promise.then(
+			() => 'no error',
+			(e) => errorKind(e),
+		);
+	const captionUrl = 'https://captions.example/en.vtt';
+	const lectureWithCaption = () => json({ asset: { captions: [{ locale_id: 'en_US', url: captionUrl }] } });
+	const offline = () => {
+		throw new TypeError('Failed to fetch');
+	};
+
+	it.each<[string, () => Response]>([
+		['network', offline],
+		['http_401_403', () => text('', 401)],
+		['http_401_403', () => text('', 403)],
+		['http_404', () => text('', 404)],
+		['http_429', () => text('', 429)],
+		['http_5xx', () => text('', 503)],
+		['http_other', () => text('', 418)],
+	])('gives %s to every kind of request', async (kind, response) => {
+		stubFetch({ [curriculumUrl(COURSE_ID)]: response, [lectureUrl(COURSE_ID, 1)]: response });
+		expect(await kindOf(fetchCurriculum(COURSE_ID))).toBe(kind);
+		expect(await kindOf(fetchTranscript(COURSE_ID, 1, 'en'))).toBe(kind);
+
+		stubFetch({ [lectureUrl(COURSE_ID, 1)]: lectureWithCaption, [captionUrl]: response });
+		expect(await kindOf(fetchTranscript(COURSE_ID, 1, 'en'))).toBe(kind);
+	});
+
+	it('tells the unexpected formats apart', async () => {
+		stubFetch({
+			[curriculumUrl(COURSE_ID)]: () => json({}),
+			[lectureUrl(COURSE_ID, 1)]: () => json({}),
+			[lectureUrl(COURSE_ID, 2)]: lectureWithCaption,
+			[captionUrl]: () => text('{}'),
+		});
+		expect(await kindOf(fetchCurriculum(COURSE_ID))).toBe('curriculum_shape');
+		expect(await kindOf(fetchTranscript(COURSE_ID, 1, 'en'))).toBe('captions_shape');
+		expect(await kindOf(fetchTranscript(COURSE_ID, 2, 'en'))).toBe('captions_shape');
+	});
+
+	it('gives a missing course ID its own kind, and unknown errors "other"', async () => {
+		expect(await kindOf(Promise.resolve().then(getCourseId))).toBe('course_id_missing');
+		expect(errorKind(new TypeError('x is undefined'))).toBe('other');
 	});
 });
 

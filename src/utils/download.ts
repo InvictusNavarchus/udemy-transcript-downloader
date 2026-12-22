@@ -1,3 +1,4 @@
+import { withKind } from '@/utils/errors';
 import { generateZip } from '@/utils/file-generator';
 import { badgeFor, failedLectures } from '@/utils/status';
 import { courseState } from '@/utils/storage';
@@ -103,7 +104,11 @@ export const createDownloader = () => {
 		let badgeKey = '';
 		const update: Updater = async (patch) => {
 			state = { ...state, ...patch, lastUpdated: Date.now() };
-			await store.setValue(state);
+			try {
+				await store.setValue(state);
+			} catch (e) {
+				throw withKind(e, 'storage');
+			}
 			// Progress on the toolbar icon, sent only when it changes (most saves change only the task).
 			const badge = badgeFor(state);
 			if (`${badge.text}|${badge.color}` !== badgeKey) {
