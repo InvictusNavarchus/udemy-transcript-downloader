@@ -1,6 +1,6 @@
 import { zip } from 'fflate';
-import type { UdemyCurriculumItem } from './types';
 import { sanitizeFileName, stringToBuffer } from './helpers';
+import type { UdemyCurriculumItem } from './types';
 
 const REVOKE_DELAY_MS = 60_000;
 

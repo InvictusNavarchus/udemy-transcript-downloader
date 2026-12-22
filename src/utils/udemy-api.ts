@@ -1,5 +1,5 @@
-import type { CaptionLanguage, UdemyCaption, UdemyCurriculumItem } from './types';
 import { randomDelay, vttToMarkdown } from './helpers';
+import type { CaptionLanguage, UdemyCaption, UdemyCurriculumItem } from './types';
 
 /**
  * Extracts the Udemy course ID from the current page's DOM.

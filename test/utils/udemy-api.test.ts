@@ -1,9 +1,11 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { vttToMarkdown } from '@/utils/helpers';
+import type { UdemyCaption, UdemyCurriculumItem } from '@/utils/types';
 import {
 	courseTitleFromDocumentTitle,
-	fetchCurriculum,
 	fetchCaptionLanguages,
+	fetchCurriculum,
 	fetchTranscript,
 	getCourseId,
 	isVideoLecture,
@@ -11,9 +13,7 @@ import {
 	pickCaption,
 	transcriptMarkdown,
 } from '@/utils/udemy-api';
-import type { UdemyCaption, UdemyCurriculumItem } from '@/utils/types';
-import { vttToMarkdown } from '@/utils/helpers';
-import { fixtureJson, fixtureText, type FixtureSet } from '../helpers';
+import { type FixtureSet, fixtureJson, fixtureText } from '../helpers';
 
 // Skip the 0.5–1 s politeness delay before every request.
 vi.mock('@/utils/helpers', async (importOriginal) => ({

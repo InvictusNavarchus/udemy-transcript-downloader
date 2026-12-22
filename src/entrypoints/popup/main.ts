@@ -1,8 +1,8 @@
-import { browser, type Browser } from 'wxt/browser';
-import { deleteCourseState, listCourseStates, preferredLanguage, stateSize } from '@/utils/storage';
-import { failedLectures, isActiveStatus, isInterrupted } from '@/utils/status';
-import { formatBytes } from '@/utils/helpers';
+import { type Browser, browser } from 'wxt/browser';
 import { generateZip } from '@/utils/file-generator';
+import { formatBytes } from '@/utils/helpers';
+import { failedLectures, isActiveStatus, isInterrupted } from '@/utils/status';
+import { deleteCourseState, listCourseStates, preferredLanguage, stateSize } from '@/utils/storage';
 import type { CaptionLanguage, MessagePayload, PageInfo, ProcessingState } from '@/utils/types';
 
 // Helper for safe element retrieval

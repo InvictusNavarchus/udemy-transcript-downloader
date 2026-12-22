@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import { strFromU8, unzipSync } from 'fflate';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { generateZip } from '@/utils/file-generator';
 import type { UdemyCurriculumItem } from '@/utils/types';
 import { fixtureJson } from '../helpers';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sanitizeFileName, vttToMarkdown, formatBytes } from '@/utils/helpers';
+import { formatBytes, sanitizeFileName, vttToMarkdown } from '@/utils/helpers';
 import { fixtureText } from '../helpers';
 
 describe('vttToMarkdown', () => {
