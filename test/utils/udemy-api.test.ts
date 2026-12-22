@@ -86,8 +86,12 @@ describe('fetchCurriculum', () => {
 	});
 
 	it('maps unknown _class values to "other"', async () => {
-		stubFetch({ [curriculumUrl(COURSE_ID)]: () => json({ results: [{ _class: 'practice', id: 1, title: 'x' }] }) });
-		expect((await fetchCurriculum(COURSE_ID))[0]?.type).toBe('other');
+		const results = [
+			{ _class: 'practice', id: 1, title: 'x' },
+			{ _class: 'lecture', id: 2, title: 'L', asset: { id: 2, title: 'v', asset_type: 'Video' } },
+		];
+		stubFetch({ [curriculumUrl(COURSE_ID)]: () => json({ results }) });
+		expect((await fetchCurriculum(COURSE_ID)).map((i) => i.type)).toEqual(['other', 'lecture']);
 	});
 
 	it('throws on a non-OK response', async () => {
@@ -122,6 +126,51 @@ describe('fetchCurriculum', () => {
 			[page2Url]: () => text('busy', 503),
 		});
 		await expect(fetchCurriculum(COURSE_ID)).rejects.toThrow('Curriculum API Error: 503');
+	});
+
+	it.each<[string, () => Response]>([
+		['is not JSON', () => text('<!DOCTYPE html>')],
+		['is null', () => json(null)],
+		['has no results list', () => json({ items: [] })],
+		[
+			'has lectures under another class',
+			() =>
+				json({
+					results: [
+						{ _class: 'chapter', id: 1, title: 'C' },
+						{ _class: 'video_lecture', id: 2, title: 'L' },
+					],
+				}),
+		],
+		['has no asset types', () => json({ results: [{ _class: 'lecture', id: 1, title: 'L', asset: { id: 1 } }] })],
+	])('rejects when the response %s', async (_case, response) => {
+		stubFetch({ [curriculumUrl(COURSE_ID)]: response });
+		await expect(fetchCurriculum(COURSE_ID)).rejects.toThrow('lecture list in an unexpected format');
+	});
+
+	it('accepts a course where only some items are unusual', async () => {
+		const results = [
+			{ _class: 'practice', id: 1, title: 'New item class' },
+			{ _class: 'lecture', id: 2, title: 'No asset' },
+			{ _class: 'lecture', id: 3, title: 'Video', asset: { id: 3, title: 'v', asset_type: 'Video' } },
+		];
+		stubFetch({ [curriculumUrl(COURSE_ID)]: () => json({ results }) });
+		expect((await fetchCurriculum(COURSE_ID)).filter(isVideoLecture).map((i) => i.id)).toEqual([3]);
+	});
+
+	it.each<[string, unknown[]]>([
+		['is empty', []],
+		['has no lectures', [{ _class: 'chapter', id: 1, title: 'C' }]],
+	])('accepts a curriculum that %s', async (_case, results) => {
+		stubFetch({ [curriculumUrl(COURSE_ID)]: () => json({ results }) });
+		expect(await fetchCurriculum(COURSE_ID)).toHaveLength(results.length);
+	});
+
+	it('keeps a connection lost while reading the body as a network error', async () => {
+		const response = json({});
+		vi.spyOn(response, 'json').mockRejectedValue(new TypeError('NetworkError'));
+		stubFetch({ [curriculumUrl(COURSE_ID)]: () => response });
+		await expect(fetchCurriculum(COURSE_ID)).rejects.toThrow('NetworkError');
 	});
 });
 
@@ -174,9 +223,35 @@ describe('fetchTranscript', () => {
 		await expect(fetchTranscript(COURSE_ID, lecture.id, 'en')).rejects.toThrow('NetworkError');
 	});
 
-	it('reports no captions when the lecture has none', async () => {
-		stubFetch({ [lectureUrl(COURSE_ID, 1)]: () => json({ asset: { captions: [] } }) });
+	it.each<[string, unknown]>([
+		['an empty list', []],
+		['null', null],
+		['only a track without a URL', [{ locale_id: 'en_US', source: 'auto', url: null }]],
+	])('reports no captions when the lecture has %s', async (_case, captions) => {
+		stubFetch({ [lectureUrl(COURSE_ID, 1)]: () => json({ asset: { captions } }) });
 		expect(await fetchTranscript(COURSE_ID, 1, 'en')).toEqual({ kind: 'no-captions' });
+	});
+
+	it.each<[string, () => Response]>([
+		['is not JSON', () => text('<!DOCTYPE html>')],
+		['has no asset', () => json({ _class: 'lecture', id: 1 })],
+		['has no captions field', () => json({ asset: { _class: 'asset', id: 1 } })],
+		['has captions that are not a list', () => json({ asset: { captions: { en_US: 'x' } } })],
+		['has tracks without a locale_id', () => json({ asset: { captions: [{ language: 'en', url: 'x' }] } })],
+		['has tracks without a url field', () => json({ asset: { captions: [{ locale_id: 'en_US', href: 'x' }] } })],
+	])('rejects when the lecture response %s', async (_case, response) => {
+		stubFetch({ [lectureUrl(COURSE_ID, 1)]: response });
+		await expect(fetchTranscript(COURSE_ID, 1, 'en')).rejects.toThrow('caption list in an unexpected format');
+	});
+
+	it('rejects when the caption file is not a caption file', async () => {
+		const { lecture } = setup('course-a', (urls) => ({ [urls.vtt]: () => text('{"cues":[]}') }));
+		await expect(fetchTranscript(COURSE_ID, lecture.id, 'en')).rejects.toThrow('caption file in an unexpected format');
+	});
+
+	it.each(['', 'WEBVTT\n'])('accepts an empty caption file (%j)', async (vtt) => {
+		const { lecture } = setup('course-a', (urls) => ({ [urls.vtt]: () => text(vtt) }));
+		expect(await fetchTranscript(COURSE_ID, lecture.id, 'en')).toEqual({ kind: 'transcript', markdown: '' });
 	});
 
 	it('reports the available languages when the chosen one is missing', async () => {

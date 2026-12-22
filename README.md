@@ -93,7 +93,7 @@ CourseTitle_Transcripts.zip
 ## 🩹 When Something Goes Wrong
 
 - **The tab was closed or reloaded, or the browser closed, mid-download**: the popup shows the course as **Interrupted**. Open the course again and click **Resume** to continue from the last completed lecture
-- **Some lectures failed to download** (HTTP error, rate limit, network): the other lectures continue, and each failed one is marked "[Transcript download failed: …]" in the ZIP. The popup lists the failed lectures with the reason, and **Retry N failed** fetches only those and saves a new ZIP
+- **Some lectures failed to download** (HTTP error, rate limit, network, or an unexpected response from Udemy): the other lectures continue, and each failed one is marked "[Transcript download failed: …]" in the ZIP. The popup lists the failed lectures with the reason, and **Retry N failed** fetches only those and saves a new ZIP
 - **The download stopped with an error**: **Resume** continues from the saved progress; **Start Over** fetches everything again. If loading the lecture list itself failed, there is nothing to continue and only Start Over is offered. If the error status can't be saved either (e.g. storage full), the course shows as Interrupted, which also offers Resume
 - **A lecture has no transcript**: it is included as "[No Transcript Available]". If it has captions, just not in the chosen language, it says which languages it does have, e.g. "[No German transcript. Available: English, Spanish]", so you know a download in another language would fill the gap
 
