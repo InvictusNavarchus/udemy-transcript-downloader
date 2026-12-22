@@ -19,6 +19,7 @@
     <p id="notice" class="notice">Loading…</p>
 
     <section id="course" class="hidden">
+      <!-- biome-ignore lint/a11y/useHeadingContent: main.ts fills it in before showing the section -->
       <h2 id="course-title"></h2>
 
       <div class="progress-container">
@@ -36,7 +37,7 @@
 
       <p id="elsewhere" class="hint hidden">
         Downloading in another tab.
-        <button id="btn-switch" class="link">Switch to that tab</button>
+        <button id="btn-switch" class="link" type="button">Switch to that tab</button>
       </p>
 
       <label id="language-row" class="language hidden">
@@ -47,10 +48,10 @@
       </label>
 
       <div class="actions">
-        <button id="btn-save" class="btn secondary hidden">Save ZIP</button>
-        <button id="btn-start" class="btn primary">Start Download</button>
-        <button id="btn-resume" class="btn secondary hidden">Resume</button>
-        <button id="btn-pause" class="btn warning hidden">Pause</button>
+        <button id="btn-save" class="btn secondary hidden" type="button">Save ZIP</button>
+        <button id="btn-start" class="btn primary" type="button">Start Download</button>
+        <button id="btn-resume" class="btn secondary hidden" type="button">Resume</button>
+        <button id="btn-pause" class="btn warning hidden" type="button">Pause</button>
       </div>
 
       <details id="failures" class="details hidden">
