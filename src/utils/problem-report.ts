@@ -7,6 +7,7 @@ const TITLES = {
 	course_unreadable: 'The popup could not read the course page',
 	download_stopped: 'A download stopped with an error',
 	lectures_failed: 'Some lectures failed to download',
+	save_zip_failed: 'Save ZIP failed',
 };
 export type Problem = keyof typeof TITLES;
 

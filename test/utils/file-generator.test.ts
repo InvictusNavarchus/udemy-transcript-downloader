@@ -36,6 +36,15 @@ afterEach(() => {
 });
 
 describe('generateZip', () => {
+	it('rejects instead of waiting forever when the file cannot be created', async () => {
+		vi.spyOn(URL, 'createObjectURL').mockImplementation(() => {
+			throw new Error('out of memory');
+		});
+		await expect(generateZip([lecture('A', 'Text')] as UdemyCurriculumItem[], 'Course')).rejects.toThrow(
+			'out of memory',
+		);
+	});
+
 	it('builds chapter folders and per-chapter lecture numbering from the course-a curriculum', async () => {
 		const raw = fixtureJson('course-a', 'curriculum.json');
 		const items: Item[] = raw.results.map((r: any) =>

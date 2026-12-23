@@ -45,6 +45,7 @@ const els = {
 	log: getElement<HTMLDetailsElement>('log'),
 	logSummary: getElement<HTMLElement>('log-summary'),
 	logList: getElement<HTMLOListElement>('log-list'),
+	saveError: getElement<HTMLElement>('save-error'),
 	report: getElement<HTMLElement>('report'),
 	reportLink: getElement<HTMLAnchorElement>('report-link'),
 };
@@ -116,8 +117,24 @@ function show(el: HTMLElement, visible: boolean) {
 	el.classList.toggle('hidden', !visible);
 }
 
+/** Whether the last Save ZIP in this popup failed. */
+let saveFailed = false;
+
+/** The problem to offer a report for. A failed Save ZIP comes first: it is what the user just did. */
+function currentProblem(): { problem: Problem | null; kind?: ErrorKind } {
+	if (saveFailed) return { problem: 'save_zip_failed', kind: 'zip' };
+	if (page.kind === 'notice') {
+		return page.pageState === 'course_id_missing'
+			? { problem: 'course_unreadable', kind: page.pageState }
+			: { problem: null };
+	}
+	const state = courses.find((c) => c.courseId === page.courseId) ?? null;
+	return { problem: downloadProblem(state), kind: state?.errorKind };
+}
+
 /** Offers to report a problem on GitHub, or hides the offer when there is none. */
-function renderReport(problem: Problem | null, kind?: ErrorKind) {
+function renderReport() {
+	const { problem, kind } = currentProblem();
 	show(els.report, problem !== null);
 	if (problem === null) return;
 	els.reportLink.href = problemReportUrl(problem, kind, browser.runtime.getManifest().version, navigator.userAgent);
@@ -136,7 +153,18 @@ function h<K extends keyof HTMLElementTagNameMap>(
 
 const hasTranscripts = (state: ProcessingState) => state.curriculum.some((item) => item.markdownContent);
 
-const saveZip = (state: ProcessingState) => generateZip(state.curriculum, state.courseTitle);
+async function saveZip(state: ProcessingState) {
+	saveFailed = false;
+	els.saveError.textContent = '';
+	try {
+		await generateZip(state.curriculum, state.courseTitle);
+	} catch (e) {
+		console.error(e);
+		saveFailed = true;
+		els.saveError.textContent = `Could not save the ZIP of “${state.courseTitle}”. Its transcripts are still saved, so you can try again.`;
+	}
+	renderReport();
+}
 
 /** Title of another course whose loop runs in this tab, if any. */
 let busyCourseTitle: string | null = null;
@@ -181,7 +209,6 @@ function renderCourse(
 	els.count.textContent = `${done} / ${total}`;
 
 	renderDetails(state);
-	renderReport(downloadProblem(state), state?.errorKind);
 
 	show(els.start, false);
 	show(els.resume, false);
@@ -430,6 +457,7 @@ async function refresh() {
 		renderCourse(page, state, loops.get(page.courseId) ?? null);
 	}
 	renderList();
+	renderReport();
 }
 
 // Refreshes run one at a time, so an older one cannot finish after a newer one and show stale data.
@@ -438,10 +466,7 @@ const scheduleRefresh = () => {
 	refreshing = refreshing.then(refresh, refresh);
 };
 
-if (page.kind === 'notice') {
-	els.notice.textContent = page.message;
-	if (page.pageState === 'course_id_missing') renderReport('course_unreadable', page.pageState);
-}
+if (page.kind === 'notice') els.notice.textContent = page.message;
 scheduleRefresh();
 // Closing or reloading the tab that runs a loop ends the loop without a status change.
 const loopTabGone = (tabId: number) => {

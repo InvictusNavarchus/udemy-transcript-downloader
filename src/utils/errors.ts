@@ -10,6 +10,7 @@ export type ErrorKind =
 	| 'curriculum_shape'
 	| 'captions_shape'
 	| 'storage'
+	| 'zip'
 	| 'other';
 
 /** An error whose cause is known. The message is for the user, the kind for the code. */

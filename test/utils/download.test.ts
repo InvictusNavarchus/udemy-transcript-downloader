@@ -265,6 +265,19 @@ describe('errorKind', () => {
 		expect((await saved())?.errorKind).toBeUndefined();
 	});
 
+	it('tells a ZIP that could not be built apart, and Resume builds it without fetching again', async () => {
+		vi.mocked(generateZip).mockRejectedValueOnce(new Error('out of memory'));
+		const downloader = createDownloader(track);
+		await downloader.start(ENGLISH);
+		expect(await saved()).toMatchObject({ status: 'error', errorKind: 'zip', currentTask: 'Error: out of memory' });
+		expect(track).toHaveBeenLastCalledWith('download_finished', expect.objectContaining({ error_kind: 'zip' }));
+
+		vi.mocked(fetchTranscript).mockClear();
+		await downloader.resume(COURSE_ID);
+		expect((await saved())?.status).toBe('completed');
+		expect(fetchTranscript).not.toHaveBeenCalled();
+	});
+
 	it('is saved for a stopped download and removed by a new start', async () => {
 		vi.mocked(fetchCurriculum).mockRejectedValueOnce(new DownloadError('changed', 'curriculum_shape'));
 		const downloader = createDownloader(track);

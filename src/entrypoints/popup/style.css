@@ -283,6 +283,16 @@ h3 {
 	color: #c4122f;
 }
 
+.save-error {
+	margin: 12px 0 0;
+	font-size: 12px;
+	color: #c4122f;
+}
+
+.save-error:empty {
+	display: none;
+}
+
 .report {
 	margin: 12px 0 0;
 	font-size: 11px;

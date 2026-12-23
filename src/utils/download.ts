@@ -224,7 +224,11 @@ export const createDownloader = (track: Track) => {
 
 			// --- Finalization ---
 			await update({ currentTask: 'Zipping files...' });
-			await generateZip(curriculum, state.courseTitle);
+			try {
+				await generateZip(curriculum, state.courseTitle);
+			} catch (e) {
+				throw withKind(e, 'zip');
+			}
 
 			const failed = failedLectures(curriculum).length;
 			const outcome = finishedOutcome(curriculum, lectureErrors);
