@@ -4,6 +4,7 @@ import { formatBytes } from '@/utils/helpers';
 import { failedLectures, isActiveStatus, isInterrupted } from '@/utils/status';
 import { deleteCourseState, listCourseStates, preferredLanguage, stateSize } from '@/utils/storage';
 import type { CaptionLanguage, MessagePayload, PageInfo, ProcessingState } from '@/utils/types';
+import { isCoursePlayerUrl } from '@/utils/udemy-api';
 import { type Feature, type PageState, trackEvent } from '@/utils/usage-events';
 import { setUpUsageData } from './usage-data';
 
@@ -73,6 +74,16 @@ async function detectActivePage(tab: Tab | undefined): Promise<ActivePage> {
 		};
 	}
 	if (info.courseId === null) {
+		// The right page, but it can't be read. Telling the user to open the course player would send
+		// them in circles, and reporting it as the wrong page would hide that the extension is broken.
+		if (isCoursePlayerUrl(tab.url)) {
+			return {
+				kind: 'notice',
+				message:
+					'Could not read the course on this page. Reload the page, then open the extension again. If that does not help, the extension may need an update.',
+				pageState: 'course_id_missing',
+			};
+		}
 		return {
 			kind: 'notice',
 			message:

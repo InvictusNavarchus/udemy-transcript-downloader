@@ -33,6 +33,13 @@ export const getCourseId = (): number => {
 };
 
 /**
+ * Whether an address belongs to the course player (lectures, quizzes and practice tests), where
+ * getCourseId should work. A course's landing page has no /learn part.
+ */
+export const isCoursePlayerUrl = (url: string): boolean =>
+	/^https:\/\/www\.udemy\.com\/course\/[^/?#]+\/learn(?:[/?#]|$)/.test(url);
+
+/**
  * Extracts the course title from the course player's tab title, e.g.
  * "Course: Touch Typing Mastery | Udemy" -> "Touch Typing Mastery".
  * Only the English "Course: " label is removed; other UI languages may use a translated label.

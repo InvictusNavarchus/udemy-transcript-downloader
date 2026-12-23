@@ -2,8 +2,11 @@ import { analytics } from '#analytics';
 import type { DownloadResult, Duration, LectureCount, LectureShare } from './download-report';
 import type { ErrorKind } from './errors';
 
-/** What the popup found in the active tab. Never which page or course it was. */
-export type PageState = 'ready' | 'not_course_player' | 'needs_reload';
+/**
+ * What the popup found in the active tab. Never which page or course it was. `course_id_missing` is
+ * a course player page without a readable course ID, probably because Udemy changed the page.
+ */
+export type PageState = 'ready' | 'not_course_player' | 'needs_reload' | 'course_id_missing';
 export type Feature = 'pause' | 'resume' | 'retry_failed' | 'save_zip' | 'delete_course' | 'help';
 
 /**

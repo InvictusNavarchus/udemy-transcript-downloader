@@ -93,6 +93,7 @@ CourseTitle_Transcripts.zip
 
 ## 🩹 When Something Goes Wrong
 
+- **The popup could not read the course**: reload the page and open the popup again. If the message stays, Udemy has probably changed the page and the extension needs an update
 - **The tab was closed or reloaded, or the browser closed, mid-download**: the popup shows the course as **Interrupted**. Open the course again and click **Resume** to continue from the last completed lecture
 - **Some lectures failed to download** (HTTP error, rate limit, network, or captions in an unexpected format): the other lectures continue, and each failed one is marked "[Transcript download failed: …]" in the ZIP. The popup lists the failed lectures with the reason, and **Retry N failed** fetches only those and saves a new ZIP
 - **The download stopped with an error**: **Resume** continues from the saved progress; **Start Over** fetches everything again. If loading the lecture list itself failed, for example because Udemy changed its format, there is nothing to continue and only Start Over is offered. If the error status can't be saved either (e.g. storage full), the course shows as Interrupted, which also offers Resume

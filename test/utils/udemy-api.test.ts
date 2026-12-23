@@ -9,6 +9,7 @@ import {
 	fetchCurriculum,
 	fetchTranscript,
 	getCourseId,
+	isCoursePlayerUrl,
 	isVideoLecture,
 	listCaptionLanguages,
 	pickCaption,
@@ -68,6 +69,25 @@ describe('getCourseId', () => {
 	])('throws a user-facing error when %s', (_, args) => {
 		if (args !== null) mount(args);
 		expect(() => getCourseId()).toThrow('Could not find Course ID. Ensure you are on the Course Learning Page.');
+	});
+});
+
+describe('isCoursePlayerUrl', () => {
+	it.each([
+		'https://www.udemy.com/course/touch-typing/learn',
+		'https://www.udemy.com/course/touch-typing/learn/lecture/123#overview',
+		'https://www.udemy.com/course/touch-typing/learn/quiz/456?start=0',
+	])('accepts %s', (url) => {
+		expect(isCoursePlayerUrl(url)).toBe(true);
+	});
+
+	it.each([
+		'https://www.udemy.com/course/touch-typing/',
+		'https://www.udemy.com/course/learn/',
+		'https://www.udemy.com/course/learn-typing/',
+		'https://www.udemy.com/course/touch-typing/?next=/learn/lecture/123',
+	])('rejects %s', (url) => {
+		expect(isCoursePlayerUrl(url)).toBe(false);
 	});
 });
 
