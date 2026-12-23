@@ -29,6 +29,8 @@ Preparing a release (writing the changelog, choosing the version, previewing) is
 
 4. **Run the live smoke test** (human). Udemy's API can change without notice, and only a browser logged in to Udemy can check it: follow "Live smoke test" in the Testing section of [docs/development.md](development.md#testing).
 
+   Also check that the usage data server is up: the [privacy page](https://extension-analytics.navarchus.dev/privacy/udemy-transcript) must open, because the welcome page and README link to it. If this release sends new events or values, deploy the Worker that accepts them first; it rejects anything it doesn't know.
+
 5. **Release** (human):
 
    ```bash
