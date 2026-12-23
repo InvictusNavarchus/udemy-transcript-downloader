@@ -29,7 +29,18 @@ export const setUpUsageData = async (els: UsageDataElements, isPrivate: boolean)
 		els.section.classList.toggle('hidden', !permissions.supported);
 	};
 
-	els.toggle.addEventListener('change', async () => {
+	/** One change at a time: a slow earlier click must not overwrite a later one. */
+	const change = async (action: () => Promise<void>) => {
+		els.toggle.disabled = els.remove.disabled = true;
+		try {
+			await action();
+		} finally {
+			await render();
+			els.toggle.disabled = els.remove.disabled = false;
+		}
+	};
+
+	const toggle = async () => {
 		els.status.textContent = '';
 		if (!els.toggle.checked) {
 			await turnOffUsageData();
@@ -40,22 +51,25 @@ export const setUpUsageData = async (els: UsageDataElements, isPrivate: boolean)
 			await browser.tabs.create({ url: `${browser.runtime.getURL('/welcome.html')}#usage-data` });
 			window.close();
 		}
-		await render();
-	});
+	};
 
-	els.remove.addEventListener('click', async () => {
-		els.toggle.disabled = els.remove.disabled = true;
+	const remove = async () => {
 		els.status.textContent = 'Deleting…';
 		// The background script does it, so that closing the popup does not interrupt it.
 		const deleted: boolean = await browser.runtime
 			.sendMessage({ action: 'DELETE_USAGE_DATA' } satisfies BackgroundMessage)
 			.catch(() => false);
-		els.status.textContent = deleted
-			? 'Your usage data was deleted.'
-			: 'Could not delete your data. Sending is off; please try again later.';
-		await render();
-		els.toggle.disabled = els.remove.disabled = false;
-	});
+		if (deleted) {
+			els.status.textContent = 'Your usage data was deleted.';
+		} else {
+			// Usually off, but still on if the background script could not be reached.
+			const sending = (await isUsageDataOn()) ? 'on' : 'off';
+			els.status.textContent = `Could not delete your data. Sending is ${sending}; please try again later.`;
+		}
+	};
+
+	els.toggle.addEventListener('change', () => change(toggle));
+	els.remove.addEventListener('click', () => change(remove));
 
 	await render();
 };

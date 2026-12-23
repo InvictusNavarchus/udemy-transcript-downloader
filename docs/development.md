@@ -42,7 +42,7 @@ How to set up, test and release the extension, and how it works inside. For what
 - `src/entrypoints/`: the content script, background script, popup and welcome page. WXT builds the manifest from them
 - `src/utils/`: everything else, including the Udemy API client, the download loop and ZIP generation. The tests cover this directory
 - `scripts/smoke-test.js`: console check against the live Udemy API
-- `test/fixtures/`: trimmed snapshots of real Udemy responses; `test/utils/`: Vitest tests for `src/utils`
+- `test/fixtures/`: trimmed snapshots of real Udemy responses; `test/utils/` and `test/entrypoints/`: Vitest tests for the matching folders in `src`
 
 ## Available Commands
 
