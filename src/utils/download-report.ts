@@ -35,6 +35,12 @@ const mostCommon = (kinds: ErrorKind[]): ErrorKind | undefined => {
 	return [...new Set(kinds)].sort((a, b) => count(b) - count(a))[0];
 };
 
+/** The notes older versions saved for lectures without a transcript, before `noTranscript` existed. */
+const NO_TRANSCRIPT_NOTE = /^> \[No .+\]$/;
+
+const lacksTranscript = (item: UdemyCurriculumItem): boolean =>
+	item.noTranscript ?? NO_TRANSCRIPT_NOTE.test(item.markdownContent ?? '');
+
 /**
  * The outcome of a download that went through all lectures. Taken from the lectures themselves:
  * the saved status is 'completed' even if every lecture failed or had no transcript.
@@ -43,7 +49,7 @@ const mostCommon = (kinds: ErrorKind[]): ErrorKind | undefined => {
 export const finishedOutcome = (curriculum: UdemyCurriculumItem[], errors: ErrorKind[]) => {
 	const lectures = curriculum.filter(isVideoLecture);
 	const failed = failedLectures(lectures).length;
-	const without = lectures.filter((item) => item.noTranscript).length;
+	const without = lectures.filter(lacksTranscript).length;
 	const transcripts = lectures.length - failed - without;
 	const result: DownloadResult =
 		transcripts <= 0 ? 'no_transcripts' : transcripts === lectures.length ? 'ok' : 'partial';

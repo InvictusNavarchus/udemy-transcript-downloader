@@ -59,6 +59,19 @@ describe('finishedOutcome', () => {
 		expect(finishedOutcome(curriculum, []).result).toBe(result);
 	});
 
+	it.each(['> [No Transcript Available]', '> [No German transcript. Available: English, Spanish]'])(
+		'recognises a lecture saved without a transcript by an older version: %s',
+		(markdownContent) => {
+			const old = lecture({ isCompleted: true, markdownContent });
+			expect(finishedOutcome([done, old], [])).toMatchObject({ result: 'partial', no_transcript_share: '50-99' });
+		},
+	);
+
+	it('counts a failed lecture as failed only', () => {
+		const item = lecture({ failedReason: 'x', markdownContent: '> [Transcript download failed: x]' });
+		expect(finishedOutcome([done, item], [])).toMatchObject({ failed_share: '50-99', no_transcript_share: '0' });
+	});
+
 	it('names the most common error', () => {
 		expect(finishedOutcome([failed], ['network', 'http_429', 'http_429']).error_kind).toBe('http_429');
 	});
