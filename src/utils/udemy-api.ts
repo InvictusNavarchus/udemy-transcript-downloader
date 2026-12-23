@@ -82,16 +82,22 @@ const readJson = async (response: Response, what: string, kind: ShapeErrorKind):
 	}
 };
 
+/** The other lecture types Udemy is known to use. */
+const NON_VIDEO_TYPES = ['Article', 'E-Book', 'File', 'Presentation'];
+
 /**
  * Whether curriculum items look as expected. Judges the list as a whole: a single odd item is
  * skipped by the download loop and must not block the course. But if lectures got another class, or
- * none of them says what type it is, isVideoLecture would skip everything.
+ * videos another type, isVideoLecture would skip everything.
  */
 const isKnownCurriculum = (items: any[]): boolean => {
 	const lectures = items.filter((item) => item?._class === 'lecture');
 	// Without lectures, an unknown class is probably what lectures are called now.
 	if (lectures.length === 0) return items.every((item) => ['chapter', 'quiz'].includes(item?._class));
-	return lectures.some((item) => typeof item.asset?.asset_type === 'string');
+	const types = lectures.map((item) => item.asset?.asset_type).filter((type) => typeof type === 'string');
+	if (types.includes('Video')) return true;
+	// A course without videos is possible, but then an unknown type is probably what they are called now.
+	return types.length > 0 && types.every((type) => NON_VIDEO_TYPES.includes(type));
 };
 
 /**
@@ -260,8 +266,8 @@ export const fetchTranscript = async (
 		throw withKind(e, 'network');
 	});
 	// Either sign of a caption file is enough: an empty one has only the header, and vttToMarkdown
-	// also reads cues without a header.
-	if (vtt.trim() && !vtt.trimStart().startsWith('WEBVTT') && !vtt.includes('-->')) {
+	// also reads cues without a header. A bare "-->" is not a sign: it also ends an HTML comment.
+	if (vtt.trim() && !vtt.trimStart().startsWith('WEBVTT') && !/\d[.,]\d{3}\s*-->/.test(vtt)) {
 		throw unexpectedFormat('caption file', 'captions_shape');
 	}
 	return { kind: 'transcript', markdown: vttToMarkdown(vtt) };

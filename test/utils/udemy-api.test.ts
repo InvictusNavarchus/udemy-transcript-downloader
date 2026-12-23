@@ -149,6 +149,23 @@ describe('fetchCurriculum', () => {
 		await expect(fetchCurriculum(COURSE_ID)).rejects.toThrow('lecture list in an unexpected format');
 	});
 
+	it('rejects when videos have an unknown type', async () => {
+		const results = ['Article', 'VideoV2'].map((asset_type, id) => ({
+			_class: 'lecture',
+			id,
+			title: 'L',
+			asset: { id, title: 'a', asset_type },
+		}));
+		stubFetch({ [curriculumUrl(COURSE_ID)]: () => json({ results }) });
+		await expect(fetchCurriculum(COURSE_ID)).rejects.toThrow('lecture list in an unexpected format');
+	});
+
+	it('accepts a course without videos', async () => {
+		const results = [{ _class: 'lecture', id: 1, title: 'L', asset: { id: 1, title: 'a', asset_type: 'Article' } }];
+		stubFetch({ [curriculumUrl(COURSE_ID)]: () => json({ results }) });
+		expect(await fetchCurriculum(COURSE_ID)).toHaveLength(1);
+	});
+
 	it('accepts a course where only some items are unusual', async () => {
 		const results = [
 			{ _class: 'practice', id: 1, title: 'New item class' },
@@ -245,9 +262,19 @@ describe('fetchTranscript', () => {
 		await expect(fetchTranscript(COURSE_ID, 1, 'en')).rejects.toThrow('caption list in an unexpected format');
 	});
 
-	it('rejects when the caption file is not a caption file', async () => {
-		const { lecture } = setup('course-a', (urls) => ({ [urls.vtt]: () => text('{"cues":[]}') }));
-		await expect(fetchTranscript(COURSE_ID, lecture.id, 'en')).rejects.toThrow('caption file in an unexpected format');
+	it.each(['{"cues":[]}', '<!DOCTYPE html><!-- error page --><p>Sorry</p>'])(
+		'rejects when the caption file is not a caption file: %s',
+		async (body) => {
+			const { lecture } = setup('course-a', (urls) => ({ [urls.vtt]: () => text(body) }));
+			await expect(fetchTranscript(COURSE_ID, lecture.id, 'en')).rejects.toThrow(
+				'caption file in an unexpected format',
+			);
+		},
+	);
+
+	it('accepts a caption file without the header', async () => {
+		const { lecture } = setup('course-a', (urls) => ({ [urls.vtt]: () => text('00:01.000 --> 00:02.000\nHello.\n') }));
+		expect(await fetchTranscript(COURSE_ID, lecture.id, 'en')).toEqual({ kind: 'transcript', markdown: 'Hello.' });
 	});
 
 	it.each(['', 'WEBVTT\n'])('accepts an empty caption file (%j)', async (vtt) => {
