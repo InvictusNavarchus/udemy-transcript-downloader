@@ -9,6 +9,8 @@
 		"dev:firefox": "wxt -b firefox --mv3",
 		"build": "wxt build",
 		"build:firefox": "wxt build -b firefox --mv3",
+		"build:test": "wxt build --mode test",
+		"build:test:firefox": "wxt build -b firefox --mv3 --mode test",
 		"zip": "wxt zip",
 		"zip:firefox": "wxt zip -b firefox --mv3",
 		"typecheck": "tsc --noEmit",

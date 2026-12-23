@@ -46,18 +46,20 @@ How to set up, test and release the extension, and how it works inside. For what
 
 ## Available Commands
 
-| Command                 | Purpose                                             |
-| ----------------------- | --------------------------------------------------- |
-| `bun run dev`           | Start development with live reloading (Chrome/Edge) |
-| `bun run dev:firefox`   | Start development for Firefox with MV3              |
-| `bun run build`         | Build extension for production (Chrome/Edge)        |
-| `bun run build:firefox` | Build extension for Firefox                         |
-| `bun run zip`           | Create distributable ZIP (Chrome/Edge)              |
-| `bun run zip:firefox`   | Create distributable ZIP (Firefox)                  |
-| `bun run typecheck`     | Type-check TypeScript (no emit)                     |
-| `bun run test`          | Run the Vitest suite once                           |
-| `bun run test:watch`    | Run Vitest in watch mode                            |
-| `bun run release`       | Cut a release (see [Releasing](#releasing))         |
+| Command                      | Purpose                                                      |
+| ---------------------------- | ------------------------------------------------------------ |
+| `bun run dev`                | Start development with live reloading (Chrome/Edge)          |
+| `bun run dev:firefox`        | Start development for Firefox with MV3                       |
+| `bun run build`              | Build extension for production (Chrome/Edge)                 |
+| `bun run build:firefox`      | Build extension for Firefox                                  |
+| `bun run build:test`         | Production-like build that sends no usage data (Chrome/Edge) |
+| `bun run build:test:firefox` | The same for Firefox                                         |
+| `bun run zip`                | Create distributable ZIP (Chrome/Edge)                       |
+| `bun run zip:firefox`        | Create distributable ZIP (Firefox)                           |
+| `bun run typecheck`          | Type-check TypeScript (no emit)                              |
+| `bun run test`               | Run the Vitest suite once                                    |
+| `bun run test:watch`         | Run Vitest in watch mode                                     |
+| `bun run release`            | Cut a release (see [Releasing](#releasing))                  |
 
 ## Type Checking
 
@@ -104,7 +106,12 @@ Opt-in usage data goes to a separate project, `extension-analytics` (a Cloudflar
 
 Events pass through [`@wxt-dev/analytics`](https://wxt.dev/analytics), which forwards them to the background script. The module attaches the page's URL and title to every event and would create a user ID before the user is asked. `extension-analytics.ts` leaves out the first and prevents the second, and tests cover both. Don't use the module's `autoTrack()`: it sends the text and links of clicked elements.
 
-Development builds send nothing. To try it against a local Worker, start the dev server with its address, e.g. `WXT_ANALYTICS_URL=http://localhost:8787 bun run dev`. Production builds ignore it.
+Only production builds send to the real server, so use one of these while developing:
+
+- `bun run dev` and `bun run build:test` send nothing, even after clicking Allow. A test build is optimized like a release. It goes to its own folder in `.output/` and is named "(Test)", so it can be installed next to the real extension.
+- To try usage data against a local Worker, set its address for either command, e.g. `WXT_ANALYTICS_URL=http://localhost:8787 bun run build:test`. Production builds ignore it.
+
+If you click Allow in a production build while testing, click **Delete my data** before removing it.
 
 ### Udemy Endpoints
 
