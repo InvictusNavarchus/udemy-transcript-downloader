@@ -94,6 +94,7 @@ CourseTitle_Transcripts.zip
 ## 🩹 When Something Goes Wrong
 
 - **The popup could not read the course**: reload the page and open the popup again. If the message stays, Udemy has probably changed the page and the extension needs an update
+- **The language list says "could not load the languages"**: open the popup again to retry. You can also start with English, and if that fails too, the popup shows the reason
 - **The tab was closed or reloaded, or the browser closed, mid-download**: the popup shows the course as **Interrupted**. Open the course again and click **Resume** to continue from the last completed lecture
 - **Some lectures failed to download** (HTTP error, rate limit, network, or captions in an unexpected format): the other lectures continue, and each failed one is marked "[Transcript download failed: …]" in the ZIP. The popup lists the failed lectures with the reason, and **Retry N failed** fetches only those and saves a new ZIP
 - **The download stopped with an error**: **Resume** continues from the saved progress; **Start Over** fetches everything again. If loading the lecture list itself failed, for example because Udemy changed its format, there is nothing to continue and only Start Over is offered. If the error status can't be saved either (e.g. storage full), the course shows as Interrupted, which also offers Resume
@@ -116,7 +117,7 @@ Transcripts and course details never leave your browser. The extension only talk
 
 The extension can send usage data to its developer, to show whether it works and what to improve. **It is off until you click Allow** on the welcome page.
 
-- **What is sent**: when you use the popup and its buttons, whether downloads work and the kind of error if not, the transcript language, and rough sizes and durations. Each report includes a random ID, the install date, your country, browser, system, language and extension version
+- **What is sent**: when you use the popup and its buttons, whether downloads and the language list work and the kind of error if not, the transcript language, and rough sizes and durations. Each report includes a random ID, the install date, your country, browser, system, language and extension version
 - **What is never sent**: course or lecture names, links or IDs, transcripts, your Udemy account, or anything from private windows
 - **Turning it off**: use **Send usage data** in the popup. This is not reported
 - **Deleting it**: **Delete my data** in the popup deletes everything sent from your installation and turns sending off. Do this before uninstalling: the random ID is removed with the extension, and without it your data can't be found

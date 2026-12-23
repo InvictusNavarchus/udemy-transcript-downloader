@@ -16,6 +16,7 @@ export type Feature = 'pause' | 'resume' | 'retry_failed' | 'save_zip' | 'delete
 export interface UsageEvents {
 	consent_given: Record<string, never>;
 	popup_opened: { page_state: PageState };
+	languages_failed: { error_kind: ErrorKind };
 	download_started: { download_id: string; language: string; lectures?: LectureCount };
 	download_finished: {
 		download_id: string;

@@ -1,8 +1,9 @@
 import { defineContentScript } from '#imports';
 import { createDownloader } from '@/utils/download';
+import { errorKind } from '@/utils/errors';
 import type { CaptionLanguage, MessagePayload, PageInfo } from '@/utils/types';
 import { courseTitleFromDocumentTitle, fetchCaptionLanguages, getCourseId } from '@/utils/udemy-api';
-import { trackEvent } from '@/utils/usage-events';
+import { type Track, trackEvent } from '@/utils/usage-events';
 
 export default defineContentScript({
 	// All course pages, not only /learn/lecture/*: Udemy navigates between course pages (landing,
@@ -12,9 +13,8 @@ export default defineContentScript({
 	async main() {
 		console.log('Udemy Downloader: Content Script Loaded');
 
-		const downloader = createDownloader((event, props) =>
-			trackEvent(event, props, browser.extension.inIncognitoContext),
-		);
+		const track: Track = (event, props) => trackEvent(event, props, browser.extension.inIncognitoContext);
+		const downloader = createDownloader(track);
 
 		// --- Message Listeners ---
 		// Per page load and course: the popup asks each time it opens on a course not yet started.
@@ -23,8 +23,12 @@ export default defineContentScript({
 			let request = languageRequests.get(courseId);
 			if (!request) {
 				request = fetchCaptionLanguages(courseId);
-				// Do not keep a failure: the next popup opening asks again.
-				request.catch(() => languageRequests.delete(courseId));
+				request.catch((e) => {
+					console.error(e);
+					// Do not keep a failure: the next popup opening asks again.
+					languageRequests.delete(courseId);
+					track('languages_failed', { error_kind: errorKind(e) });
+				});
 				languageRequests.set(courseId, request);
 			}
 			return request;
@@ -50,11 +54,10 @@ export default defineContentScript({
 			} else if (message.action === 'GET_LANGUAGES') {
 				const { courseId } = pageInfo();
 				if (courseId === null) {
-					sendResponse([]);
+					sendResponse(null);
 					return;
 				}
-				// An empty list (also on failure) makes the popup offer English, the old default.
-				captionLanguages(courseId).then(sendResponse, () => sendResponse([]));
+				captionLanguages(courseId).then(sendResponse, () => sendResponse(null));
 				return true; // Keeps the channel open for the asynchronous sendResponse.
 			} else if (message.action === 'START') {
 				void downloader.start(message.language);

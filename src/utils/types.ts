@@ -53,6 +53,7 @@ export interface ProcessingState {
 /** Messages from the popup to a course tab's content script. */
 export type MessagePayload =
 	| { action: 'GET_PAGE' }
+	/** Answered with the course's CaptionLanguage[], or null if they could not be loaded. */
 	| { action: 'GET_LANGUAGES' }
 	| { action: 'START'; language: CaptionLanguage }
 	| { action: 'RESUME'; courseId: number }

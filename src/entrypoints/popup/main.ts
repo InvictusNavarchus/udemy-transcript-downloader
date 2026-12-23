@@ -316,34 +316,39 @@ let languages: CaptionLanguage[] | null = null;
 let languagesRequested = false;
 
 /**
- * The picker's text for a language. The fallback says that it is one: the course's first
- * lectures (see fetchCaptionLanguages) had no captions, or they could not be read.
+ * Why English is offered as a fallback, shown next to it. A failure must not look like a course
+ * without captions (see fetchCaptionLanguages), or the user gives up on a course that has them.
  */
-const optionLabel = (language: CaptionLanguage, isFallback: boolean) =>
-	isFallback
-		? `${language.label} (no captions found in the first lectures)`
-		: language.auto
-			? `${language.label} (auto-generated)`
-			: language.label;
+const fallbackReason = (found: CaptionLanguage[] | null): string | null => {
+	if (found === null) return 'could not load the languages';
+	return found.length === 0 ? 'no captions found in the first lectures' : null;
+};
+
+/** The picker's text for a language. */
+const optionLabel = (language: CaptionLanguage, fallback: string | null) => {
+	const note = fallback ?? (language.auto ? 'auto-generated' : null);
+	return note ? `${language.label} (${note})` : language.label;
+};
 
 /** Fills the language picker once; Start waits for it so it always sends a listed language. */
 async function loadLanguages(tabId: number, state: ProcessingState | null) {
 	if (languagesRequested) return;
 	languagesRequested = true;
 	els.start.disabled = true;
-	let found: CaptionLanguage[] = [];
+	let found: CaptionLanguage[] | null = null;
 	try {
 		found = await browser.tabs.sendMessage(tabId, { action: 'GET_LANGUAGES' } satisfies MessagePayload);
 	} catch {
 		// The content script went away; the fallback still allows a Start once the page is back.
 	}
-	languages = found.length > 0 ? found : FALLBACK_LANGUAGES;
+	languages = found?.length ? found : FALLBACK_LANGUAGES;
+	const fallback = fallbackReason(found);
 
 	// A course downloaded before keeps its language; otherwise the language chosen last time.
 	const wanted = [state?.language, await preferredLanguage.getValue(), 'en'];
 	const selected = wanted.find((code) => languages!.some((l) => l.code === code)) ?? languages[0]!.code;
 	els.language.replaceChildren(
-		...languages.map((l) => new Option(optionLabel(l, found.length === 0), l.code, false, l.code === selected)),
+		...languages.map((l) => new Option(optionLabel(l, fallback), l.code, false, l.code === selected)),
 	);
 	els.language.disabled = false;
 	els.start.disabled = busyCourseTitle !== null;

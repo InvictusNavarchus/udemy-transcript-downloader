@@ -15,6 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - If Udemy changed how it sends lectures or captions, a download could finish normally with "[No Transcript Available]" for every lecture. It now shows an error saying the extension may need an update.
 - If the popup could not read the course on a course player page, it told you to open the course player, where you already were. It now suggests reloading the page and says the extension may need an update.
+- When a course's caption languages could not be loaded, for example without a connection, the language list said "no captions found in the first lectures". It now says "could not load the languages", and opening the popup again retries.
 
 ## [0.2.0] - 2026-11-22
 
