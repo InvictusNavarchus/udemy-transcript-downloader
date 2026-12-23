@@ -137,10 +137,11 @@ describe('on Firefox', () => {
 		expect(request).toHaveBeenCalledWith({ data_collection: BOTH });
 	});
 
-	it('calls the prompt before anything asynchronous, or Firefox refuses it', () => {
+	it('calls the prompt before anything asynchronous, or Firefox refuses it', async () => {
 		const { request } = onFirefox(BOTH);
-		void allowUsageData();
+		const allowing = allowUsageData();
 		expect(request).toHaveBeenCalled();
+		await allowing; // Its storage writes must not reach the next test.
 	});
 
 	it('stays off, without an ID, when the prompt is refused', async () => {
