@@ -9,12 +9,14 @@ import type { BackgroundMessage } from '@/utils/types';
  * opens it once, at that question, for users who installed before the question existed.
  */
 const openWelcomePage = async (reason: string) => {
+	const asks = await isConsentPageDue();
 	if (reason === 'install') {
 		await installedOn.setValue(new Date().toISOString().slice(0, 10));
-	} else if (reason !== 'update' || !(await isConsentPageDue())) {
+	} else if (reason !== 'update' || !asks) {
 		return;
 	}
-	await consentPageShown.setValue(true);
+	// Not where the page hides the question (Firefox before 140): an update can then ask later.
+	if (asks) await consentPageShown.setValue(true);
 	const hash = reason === 'install' ? '' : '#usage-data';
 	await browser.tabs.create({ url: `${browser.runtime.getURL('/welcome.html')}${hash}` });
 };
