@@ -54,6 +54,12 @@ export const dataPermissions = async (): Promise<DataPermissions> => {
 
 // --- The user's choice ---
 
+/** Whether events are sent right now: the user allowed it, and so does the browser. */
+export const isUsageDataOn = async (): Promise<boolean> => {
+	const [allowed, permissions] = await Promise.all([usageDataAllowed.getValue(), dataPermissions()]);
+	return allowed === true && permissions.usage;
+};
+
 /**
  * Turns usage data on, creating the install ID if there is none.
  * Call it directly from a click, before any await: Firefox only shows its permission prompt then.

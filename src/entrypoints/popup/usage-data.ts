@@ -2,9 +2,9 @@ import { browser } from 'wxt/browser';
 import {
 	dataPermissions,
 	installId,
+	isUsageDataOn,
 	turnOffUsageData,
 	turnOnUsageDataAgain,
-	usageDataAllowed,
 } from '@/utils/extension-analytics';
 import type { BackgroundMessage } from '@/utils/types';
 import { trackEvent } from '@/utils/usage-events';
@@ -22,13 +22,8 @@ interface UsageDataElements {
  */
 export const setUpUsageData = async (els: UsageDataElements, isPrivate: boolean): Promise<void> => {
 	const render = async () => {
-		const [allowed, id, permissions] = await Promise.all([
-			usageDataAllowed.getValue(),
-			installId.getValue(),
-			dataPermissions(),
-		]);
-		// In Firefox the user can also take the permission back in about:addons.
-		els.toggle.checked = allowed === true && permissions.usage;
+		const [isOn, id, permissions] = await Promise.all([isUsageDataOn(), installId.getValue(), dataPermissions()]);
+		els.toggle.checked = isOn;
 		// Without an ID nothing was ever sent, or it has been deleted.
 		els.remove.classList.toggle('hidden', id === null);
 		els.section.classList.toggle('hidden', !permissions.supported);

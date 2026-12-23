@@ -9,6 +9,7 @@ import {
 	installedOn,
 	installId,
 	isConsentPageDue,
+	isUsageDataOn,
 	turnOffUsageData,
 	turnOnUsageDataAgain,
 	usageDataAllowed,
@@ -164,6 +165,23 @@ describe('on Firefox', () => {
 		await allowUsageData();
 		await analytics().track('popup_opened');
 		expect(fetchMock).not.toHaveBeenCalled();
+	});
+});
+
+describe('isUsageDataOn', () => {
+	it('follows the user', async () => {
+		expect(await isUsageDataOn()).toBe(false);
+		await allowUsageData();
+		expect(await isUsageDataOn()).toBe(true);
+		await turnOffUsageData();
+		expect(await isUsageDataOn()).toBe(false);
+	});
+
+	it('is false when the Firefox permission was taken back after allowing', async () => {
+		onFirefox([]);
+		await allowUsageData();
+		expect(await usageDataAllowed.getValue()).toBe(true);
+		expect(await isUsageDataOn()).toBe(false);
 	});
 });
 

@@ -1,5 +1,11 @@
 import { browser } from 'wxt/browser';
-import { allowUsageData, dataPermissions, turnOffUsageData, usageDataAllowed } from '@/utils/extension-analytics';
+import {
+	allowUsageData,
+	dataPermissions,
+	isUsageDataOn,
+	turnOffUsageData,
+	usageDataAllowed,
+} from '@/utils/extension-analytics';
 import { trackEvent } from '@/utils/usage-events';
 
 function getElement<T extends HTMLElement>(id: string): T {
@@ -15,8 +21,13 @@ const result = getElement<HTMLElement>('usage-data-result');
 
 /** Shows the question to users who haven't answered, or who came from the popup to turn it on. */
 async function showQuestion() {
-	const [answer, { supported }] = await Promise.all([usageDataAllowed.getValue(), dataPermissions()]);
-	const cameToTurnOn = location.hash === '#usage-data' && !answer;
+	const [answer, isOn, { supported }] = await Promise.all([
+		usageDataAllowed.getValue(),
+		isUsageDataOn(),
+		dataPermissions(),
+	]);
+	// Not just the answer: it stays "yes" when the user takes back Firefox's permission in about:addons.
+	const cameToTurnOn = location.hash === '#usage-data' && !isOn;
 	question.hidden = !supported || (answer !== null && !cameToTurnOn);
 	if (!question.hidden && location.hash === '#usage-data') question.scrollIntoView({ block: 'center' });
 }
