@@ -291,4 +291,32 @@ describe('deleteUsageData', () => {
 		await Promise.all([tracking, deleting]);
 		expect(fetchMock.mock.calls.map(([, init]) => init.method)).toEqual(['POST', 'DELETE']);
 	});
+
+	it('wins over turning usage data on while it runs', async () => {
+		await allowUsageData();
+		let finishDelete!: () => void;
+		fetchMock.mockImplementationOnce(
+			() => new Promise((resolve) => (finishDelete = () => resolve(new Response(null, { status: 204 })))),
+		);
+		const deleting = deleteUsageData(URL_BASE);
+		await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+		expect(await turnOnUsageDataAgain()).toBe(true);
+		await analytics().track('consent_given');
+		finishDelete();
+
+		expect(await deleting).toBe(true);
+		expect(fetchMock.mock.calls.map(([, init]) => init.method)).toEqual(['DELETE']);
+		expect(await isUsageDataOn()).toBe(false);
+		expect(await installId.getValue()).toBeNull();
+	});
+
+	it('sends events again after a failed deletion, once turned back on', async () => {
+		await allowUsageData();
+		fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+		await deleteUsageData(URL_BASE);
+		await turnOnUsageDataAgain();
+		await analytics().track('consent_given');
+		expect(sentBodies()).toHaveLength(1);
+	});
 });

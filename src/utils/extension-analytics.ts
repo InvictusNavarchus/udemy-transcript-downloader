@@ -122,6 +122,9 @@ const requestOptions = (): RequestInit => ({
 /** Events being sent, so that a deletion can wait for them instead of being undone by them. */
 const inFlight = new Set<Promise<void>>();
 
+/** The deletion in progress, if any. No event may be sent during it. */
+let deletion: Promise<boolean> | null = null;
+
 const installType = async (): Promise<string> => {
 	try {
 		return (await browser.management.getSelf()).installType;
@@ -139,7 +142,7 @@ const sendEvent = async (app: string, url: string, { event, user }: AnalyticsTra
 	// Read last, right before sending. The ID is ours and not `user.id`: the module reads that once
 	// when the background starts, which can be before the user allowed usage data.
 	const [allowed, id] = await Promise.all([usageDataAllowed.getValue(), installId.getValue()]);
-	if (!allowed || !id || !permissions.usage) return;
+	if (!allowed || !id || !permissions.usage || deletion) return;
 
 	const { browser: browserName, browserVersion, os } = user.properties;
 	const majorVersion = Number.parseInt(browserVersion ?? '', 10);
@@ -196,13 +199,7 @@ export const analyticsConfig = (options: ProviderOptions): AnalyticsConfig => ({
 	providers: [extensionAnalytics(options)],
 });
 
-/**
- * "Delete my data": turns usage data off, deletes everything sent from this installation, and
- * forgets its ID. Must run in the background, where the events are sent from.
- * @returns false if the server did not confirm. The ID is then kept, because without it nobody
- *   could ask for the deletion again.
- */
-export const deleteUsageData = async (url: string | null): Promise<boolean> => {
+const deleteInstall = async (url: string | null): Promise<boolean> => {
 	await turnOffUsageData();
 	await Promise.allSettled(inFlight);
 	const id = await installId.getValue();
@@ -214,6 +211,22 @@ export const deleteUsageData = async (url: string | null): Promise<boolean> => {
 			return false;
 		}
 	}
+	// Again, because a page could have turned it on during the request. Without an ID, it would look
+	// on while nothing is sent.
+	await turnOffUsageData();
 	await installId.removeValue();
 	return true;
+};
+
+/**
+ * "Delete my data": turns usage data off, deletes everything sent from this installation, and
+ * forgets its ID. Must run in the background, where the events are sent from.
+ * @returns false if the server did not confirm. The ID is then kept, because without it nobody
+ *   could ask for the deletion again.
+ */
+export const deleteUsageData = (url: string | null): Promise<boolean> => {
+	deletion ??= deleteInstall(url).finally(() => {
+		deletion = null;
+	});
+	return deletion;
 };
