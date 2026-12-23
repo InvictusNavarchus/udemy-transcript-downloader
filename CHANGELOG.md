@@ -10,6 +10,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - A welcome page opens on first install explaining how to pin the toolbar icon and start a download, and can be reopened anytime from the `?` button in the popup.
 - The extension can send the developer usage data, such as whether downloads work, if you allow it. It asks on the welcome page, which opens once after this update (on Firefox, only from version 140). Nothing is sent unless you click **Allow**, and course names and your Udemy account are never included. The popup has a switch to turn it off and a **Delete my data** button.
+- When a download fails or the popup can't read a course page, **Report this problem** opens a GitHub issue with the kind of error, the extension version and your browser filled in. You can edit it before you submit it.
 
 ### Fixed
 

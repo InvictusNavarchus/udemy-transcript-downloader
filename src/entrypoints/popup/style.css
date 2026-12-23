@@ -283,6 +283,12 @@ h3 {
 	color: #c4122f;
 }
 
+.report {
+	margin: 12px 0 0;
+	font-size: 11px;
+	color: #6a6f73;
+}
+
 .usage {
 	display: flex;
 	flex-wrap: wrap;

@@ -1,3 +1,5 @@
+import type { ErrorKind } from './errors';
+
 export interface UdemyCurriculumItem {
 	_class: string;
 	id: number;
@@ -45,6 +47,9 @@ export interface ProcessingState {
 	totalLectures: number;
 	completedLectures: number;
 	currentTask: string;
+	// Why the last run stopped, or the most common reason its lectures failed. Missing when nothing failed
+	// and in states saved by older versions. Unlike the messages, it is safe to put in a public report.
+	errorKind?: ErrorKind;
 	logs: string[];
 	curriculum: UdemyCurriculumItem[];
 	lastUpdated: number;

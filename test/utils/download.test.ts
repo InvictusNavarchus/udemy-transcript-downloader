@@ -251,6 +251,30 @@ describe('pause and resume', () => {
 	});
 });
 
+describe('errorKind', () => {
+	beforeEach(() => {
+		vi.spyOn(console, 'error').mockImplementation(() => {});
+	});
+
+	it('is saved for failed lectures and removed when a retry succeeds', async () => {
+		vi.mocked(fetchTranscript).mockRejectedValueOnce(new DownloadError('Lecture API Error: 429', 'http_429'));
+		const downloader = createDownloader(track);
+		await downloader.start(ENGLISH);
+		expect((await saved())?.errorKind).toBe('http_429');
+		await downloader.resume(COURSE_ID);
+		expect((await saved())?.errorKind).toBeUndefined();
+	});
+
+	it('is saved for a stopped download and removed by a new start', async () => {
+		vi.mocked(fetchCurriculum).mockRejectedValueOnce(new DownloadError('changed', 'curriculum_shape'));
+		const downloader = createDownloader(track);
+		await downloader.start(ENGLISH);
+		expect((await saved())?.errorKind).toBe('curriculum_shape');
+		await downloader.start(ENGLISH);
+		expect((await saved())?.errorKind).toBeUndefined();
+	});
+});
+
 describe('usage data', () => {
 	const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 

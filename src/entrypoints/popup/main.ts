@@ -1,6 +1,8 @@
 import { type Browser, browser } from 'wxt/browser';
+import type { ErrorKind } from '@/utils/errors';
 import { generateZip } from '@/utils/file-generator';
 import { formatBytes } from '@/utils/helpers';
+import { downloadProblem, type Problem, problemReportUrl } from '@/utils/problem-report';
 import { failedLectures, isActiveStatus, isInterrupted } from '@/utils/status';
 import { deleteCourseState, listCourseStates, preferredLanguage, stateSize } from '@/utils/storage';
 import type { CaptionLanguage, MessagePayload, PageInfo, ProcessingState } from '@/utils/types';
@@ -43,6 +45,8 @@ const els = {
 	log: getElement<HTMLDetailsElement>('log'),
 	logSummary: getElement<HTMLElement>('log-summary'),
 	logList: getElement<HTMLOListElement>('log-list'),
+	report: getElement<HTMLElement>('report'),
+	reportLink: getElement<HTMLAnchorElement>('report-link'),
 };
 
 const COURSE_TAB_PATTERN = 'https://www.udemy.com/course/*';
@@ -112,6 +116,13 @@ function show(el: HTMLElement, visible: boolean) {
 	el.classList.toggle('hidden', !visible);
 }
 
+/** Offers to report a problem on GitHub, or hides the offer when there is none. */
+function renderReport(problem: Problem | null, kind?: ErrorKind) {
+	show(els.report, problem !== null);
+	if (problem === null) return;
+	els.reportLink.href = problemReportUrl(problem, kind, browser.runtime.getManifest().version, navigator.userAgent);
+}
+
 /** Small element builder for the course list. */
 function h<K extends keyof HTMLElementTagNameMap>(
 	tag: K,
@@ -170,6 +181,7 @@ function renderCourse(
 	els.count.textContent = `${done} / ${total}`;
 
 	renderDetails(state);
+	renderReport(downloadProblem(state), state?.errorKind);
 
 	show(els.start, false);
 	show(els.resume, false);
@@ -426,7 +438,10 @@ const scheduleRefresh = () => {
 	refreshing = refreshing.then(refresh, refresh);
 };
 
-if (page.kind === 'notice') els.notice.textContent = page.message;
+if (page.kind === 'notice') {
+	els.notice.textContent = page.message;
+	if (page.pageState === 'course_id_missing') renderReport('course_unreadable', page.pageState);
+}
 scheduleRefresh();
 // Closing or reloading the tab that runs a loop ends the loop without a status change.
 const loopTabGone = (tabId: number) => {

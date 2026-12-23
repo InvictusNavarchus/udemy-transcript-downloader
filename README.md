@@ -100,6 +100,8 @@ CourseTitle_Transcripts.zip
 - **The download stopped with an error**: **Resume** continues from the saved progress; **Start Over** fetches everything again. If loading the lecture list itself failed, for example because Udemy changed its format, there is nothing to continue and only Start Over is offered. If the error status can't be saved either (e.g. storage full), the course shows as Interrupted, which also offers Resume
 - **A lecture has no transcript**: it is included as "[No Transcript Available]". If it has captions, just not in the chosen language, it says which languages it does have, e.g. "[No German transcript. Available: English, Spanish]", so you know a download in another language would fill the gap
 
+If a problem stays, click **Report this problem** in the popup. It opens a new GitHub issue (you need an account) with the kind of error, the extension version and your browser filled in, and nothing about the course. Opening it passes those details to GitHub; the issue becomes public only when you submit it.
+
 ## 🔒 Permissions
 
 The extension requests minimal permissions:

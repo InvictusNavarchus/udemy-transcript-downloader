@@ -153,6 +153,7 @@ export const createDownloader = (track: Track) => {
 					totalLectures: 0,
 					completedLectures: 0,
 					currentTask: 'Fetching Curriculum...',
+					errorKind: undefined,
 					logs: [],
 					curriculum: [],
 				});
@@ -171,7 +172,7 @@ export const createDownloader = (track: Track) => {
 					curriculum,
 				});
 			} else {
-				await update({ status: 'running', currentTask: 'Resuming...', downloadId });
+				await update({ status: 'running', currentTask: 'Resuming...', downloadId, errorKind: undefined });
 			}
 
 			const curriculum = [...state.curriculum];
@@ -226,8 +227,10 @@ export const createDownloader = (track: Track) => {
 			await generateZip(curriculum, state.courseTitle);
 
 			const failed = failedLectures(curriculum).length;
+			const outcome = finishedOutcome(curriculum, lectureErrors);
 			await update({
 				status: 'completed',
+				errorKind: outcome.error_kind,
 				currentTask:
 					failed > 0
 						? `Download Finished. ${failed} lecture(s) failed and are marked in the ZIP.`
@@ -236,7 +239,7 @@ export const createDownloader = (track: Track) => {
 			});
 			track('download_finished', {
 				...usageIds(),
-				...finishedOutcome(curriculum, lectureErrors),
+				...outcome,
 				duration: durationRange(Date.now() - startedAt),
 			});
 		} catch (e) {
@@ -251,6 +254,7 @@ export const createDownloader = (track: Track) => {
 			const reason = e instanceof Error ? e.message : String(e);
 			await update({
 				status: 'error',
+				errorKind: errorKind(e),
 				currentTask: `Error: ${reason}`,
 				logs: [...state.logs, `Stopped: ${reason}`],
 			});
