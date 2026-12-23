@@ -26,6 +26,27 @@
 			</div>
 		</header>
 
+		<section id="usage-data" class="consent" aria-labelledby="usage-data-heading" hidden>
+			<h2 id="usage-data-heading">Allow usage data?</h2>
+			<p>
+				To help improve this extension, it can send the developer data about how you use it and any errors, with a
+				random ID, your country, browser, system and language. It never sends course names or your Udemy account. You
+				can turn this off or delete your data anytime.
+			</p>
+			<p>
+				<a
+					href="https://extension-analytics.navarchus.dev/privacy/udemy-transcript"
+					target="_blank"
+					rel="noopener noreferrer"
+				>See everything that is sent</a>
+			</p>
+			<div class="consent-actions">
+				<button id="usage-data-allow" type="button">Allow</button>
+				<button id="usage-data-decline" type="button">No thanks</button>
+			</div>
+		</section>
+		<p id="usage-data-result" class="consent-result" role="status" hidden></p>
+
 		<figure class="diagram" aria-label="Browser toolbar showing the Extensions menu and pin button">
 			<div class="browser-bar">
 				<div class="url-bar">udemy.com/course/…/learn/lecture/…</div>
@@ -126,5 +147,6 @@
 			</ul>
 		</section>
 	</main>
+	<script type="module" src="main.ts"></script>
 </body>
 </html>

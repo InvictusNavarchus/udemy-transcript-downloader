@@ -1,9 +1,14 @@
 import { type Browser, browser } from 'wxt/browser';
+import type { ErrorKind } from '@/utils/errors';
 import { generateZip } from '@/utils/file-generator';
 import { formatBytes } from '@/utils/helpers';
+import { downloadProblem, type Problem, problemReportUrl } from '@/utils/problem-report';
 import { failedLectures, isActiveStatus, isInterrupted } from '@/utils/status';
 import { deleteCourseState, listCourseStates, preferredLanguage, stateSize } from '@/utils/storage';
 import type { CaptionLanguage, MessagePayload, PageInfo, ProcessingState } from '@/utils/types';
+import { isCoursePlayerUrl } from '@/utils/udemy-api';
+import { type Feature, type PageState, trackEvent } from '@/utils/usage-events';
+import { setUpUsageData } from './usage-data';
 
 // Helper for safe element retrieval
 function getElement<T extends HTMLElement>(id: string): T {
@@ -40,6 +45,9 @@ const els = {
 	log: getElement<HTMLDetailsElement>('log'),
 	logSummary: getElement<HTMLElement>('log-summary'),
 	logList: getElement<HTMLOListElement>('log-list'),
+	saveError: getElement<HTMLElement>('save-error'),
+	report: getElement<HTMLElement>('report'),
+	reportLink: getElement<HTMLAnchorElement>('report-link'),
 };
 
 const COURSE_TAB_PATTERN = 'https://www.udemy.com/course/*';
@@ -48,26 +56,44 @@ type Tab = Browser.tabs.Tab;
 
 /** The course open in the active tab, or why there is none. */
 type ActivePage =
-	| { kind: 'notice'; message: string }
+	| { kind: 'notice'; message: string; pageState: Exclude<PageState, 'ready'> }
 	| { kind: 'course'; tabId: number; courseId: number; courseTitle: string };
 
-async function detectActivePage(): Promise<ActivePage> {
-	const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+async function detectActivePage(tab: Tab | undefined): Promise<ActivePage> {
 	if (tab?.id === undefined || !tab.url?.startsWith('https://www.udemy.com/course/')) {
-		return { kind: 'notice', message: 'Open a Udemy course you are enrolled in to download its transcripts.' };
+		return {
+			kind: 'notice',
+			message: 'Open a Udemy course you are enrolled in to download its transcripts.',
+			pageState: 'not_course_player',
+		};
 	}
 	let info: PageInfo;
 	try {
 		info = await browser.tabs.sendMessage(tab.id, { action: 'GET_PAGE' } satisfies MessagePayload);
 	} catch {
 		// No content script answered: the tab was open before the extension was installed or updated.
-		return { kind: 'notice', message: 'Reload this Udemy page, then open the extension again.' };
+		return {
+			kind: 'notice',
+			message: 'Reload this Udemy page, then open the extension again.',
+			pageState: 'needs_reload',
+		};
 	}
 	if (info.courseId === null) {
+		// The right page, but it can't be read. Telling the user to open the course player would send
+		// them in circles, and reporting it as the wrong page would hide that the extension is broken.
+		if (isCoursePlayerUrl(tab.url)) {
+			return {
+				kind: 'notice',
+				message:
+					'Could not read the course on this page. Reload the page, then open the extension again. If that does not help, the extension may need an update.',
+				pageState: 'course_id_missing',
+			};
+		}
 		return {
 			kind: 'notice',
 			message:
 				'Open the course player (“Go to course”) to download transcripts. The course page itself has no lecture list to read.',
+			pageState: 'not_course_player',
 		};
 	}
 	return { kind: 'course', tabId: tab.id, courseId: info.courseId, courseTitle: info.courseTitle };
@@ -91,6 +117,29 @@ function show(el: HTMLElement, visible: boolean) {
 	el.classList.toggle('hidden', !visible);
 }
 
+/** Whether the last Save ZIP in this popup failed. */
+let saveFailed = false;
+
+/** The problem to offer a report for. A failed Save ZIP comes first: it is what the user just did. */
+function currentProblem(): { problem: Problem | null; kind?: ErrorKind } {
+	if (saveFailed) return { problem: 'save_zip_failed', kind: 'zip' };
+	if (page.kind === 'notice') {
+		return page.pageState === 'course_id_missing'
+			? { problem: 'course_unreadable', kind: page.pageState }
+			: { problem: null };
+	}
+	const state = courses.find((c) => c.courseId === page.courseId) ?? null;
+	return { problem: downloadProblem(state), kind: state?.errorKind };
+}
+
+/** Offers to report a problem on GitHub, or hides the offer when there is none. */
+function renderReport() {
+	const { problem, kind } = currentProblem();
+	show(els.report, problem !== null);
+	if (problem === null) return;
+	els.reportLink.href = problemReportUrl(problem, kind, browser.runtime.getManifest().version, navigator.userAgent);
+}
+
 /** Small element builder for the course list. */
 function h<K extends keyof HTMLElementTagNameMap>(
 	tag: K,
@@ -104,7 +153,18 @@ function h<K extends keyof HTMLElementTagNameMap>(
 
 const hasTranscripts = (state: ProcessingState) => state.curriculum.some((item) => item.markdownContent);
 
-const saveZip = (state: ProcessingState) => generateZip(state.curriculum, state.courseTitle);
+async function saveZip(state: ProcessingState) {
+	saveFailed = false;
+	els.saveError.textContent = '';
+	try {
+		await generateZip(state.curriculum, state.courseTitle);
+	} catch (e) {
+		console.error(e);
+		saveFailed = true;
+		els.saveError.textContent = `Could not save the ZIP of “${state.courseTitle}”. Its transcripts are still saved, so you can try again.`;
+	}
+	renderReport();
+}
 
 /** Title of another course whose loop runs in this tab, if any. */
 let busyCourseTitle: string | null = null;
@@ -222,12 +282,24 @@ function courseRow(state: ProcessingState, loopTab: Tab | null, isActiveCourse: 
 			h('button', {
 				className: 'link',
 				textContent: 'Pause',
-				onclick: () => sendToTab(tabId, { action: 'PAUSE', courseId: state.courseId }),
+				onclick: () => {
+					trackFeature('pause');
+					void sendToTab(tabId, { action: 'PAUSE', courseId: state.courseId });
+				},
 			}),
 		);
 	}
 	if (hasTranscripts(state)) {
-		actions.append(h('button', { className: 'link', textContent: 'Save ZIP', onclick: () => saveZip(state) }));
+		actions.append(
+			h('button', {
+				className: 'link',
+				textContent: 'Save ZIP',
+				onclick: () => {
+					trackFeature('save_zip');
+					void saveZip(state);
+				},
+			}),
+		);
 	}
 	// A running loop would write the state straight back, so it has to be paused first.
 	if (!loopTab) {
@@ -239,6 +311,7 @@ function courseRow(state: ProcessingState, loopTab: Tab | null, isActiveCourse: 
 				onclick: async () => {
 					if (armedDelete === state.courseId) {
 						armedDelete = null;
+						trackFeature('delete_course');
 						await deleteCourseState(state.courseId);
 						return; // The storage change re-renders.
 					}
@@ -282,34 +355,39 @@ let languages: CaptionLanguage[] | null = null;
 let languagesRequested = false;
 
 /**
- * The picker's text for a language. The fallback says that it is one: the course's first
- * lectures (see fetchCaptionLanguages) had no captions, or they could not be read.
+ * Why English is offered as a fallback, shown next to it. A failure must not look like a course
+ * without captions (see fetchCaptionLanguages), or the user gives up on a course that has them.
  */
-const optionLabel = (language: CaptionLanguage, isFallback: boolean) =>
-	isFallback
-		? `${language.label} (no captions found in the first lectures)`
-		: language.auto
-			? `${language.label} (auto-generated)`
-			: language.label;
+const fallbackReason = (found: CaptionLanguage[] | null): string | null => {
+	if (found === null) return 'could not load the languages';
+	return found.length === 0 ? 'no captions found in the first lectures' : null;
+};
+
+/** The picker's text for a language. */
+const optionLabel = (language: CaptionLanguage, fallback: string | null) => {
+	const note = fallback ?? (language.auto ? 'auto-generated' : null);
+	return note ? `${language.label} (${note})` : language.label;
+};
 
 /** Fills the language picker once; Start waits for it so it always sends a listed language. */
 async function loadLanguages(tabId: number, state: ProcessingState | null) {
 	if (languagesRequested) return;
 	languagesRequested = true;
 	els.start.disabled = true;
-	let found: CaptionLanguage[] = [];
+	let found: CaptionLanguage[] | null = null;
 	try {
 		found = await browser.tabs.sendMessage(tabId, { action: 'GET_LANGUAGES' } satisfies MessagePayload);
 	} catch {
 		// The content script went away; the fallback still allows a Start once the page is back.
 	}
-	languages = found.length > 0 ? found : FALLBACK_LANGUAGES;
+	languages = found?.length ? found : FALLBACK_LANGUAGES;
+	const fallback = fallbackReason(found);
 
 	// A course downloaded before keeps its language; otherwise the language chosen last time.
 	const wanted = [state?.language, await preferredLanguage.getValue(), 'en'];
 	const selected = wanted.find((code) => languages!.some((l) => l.code === code)) ?? languages[0]!.code;
 	els.language.replaceChildren(
-		...languages.map((l) => new Option(optionLabel(l, found.length === 0), l.code, false, l.code === selected)),
+		...languages.map((l) => new Option(optionLabel(l, fallback), l.code, false, l.code === selected)),
 	);
 	els.language.disabled = false;
 	els.start.disabled = busyCourseTitle !== null;
@@ -343,7 +421,21 @@ async function sendToTab(tabId: number, message: MessagePayload) {
 
 // --- State and refresh ---
 
-const page = await detectActivePage();
+const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
+/** Nothing may be reported from a private window; when in doubt, treat it as one. */
+const isPrivate = activeTab?.incognito ?? true;
+void setUpUsageData(
+	{
+		section: getElement<HTMLElement>('usage'),
+		toggle: getElement<HTMLInputElement>('usage-switch'),
+		remove: getElement<HTMLButtonElement>('btn-delete-data'),
+		status: getElement<HTMLElement>('usage-status'),
+	},
+	isPrivate,
+);
+const trackFeature = (feature: Feature) => trackEvent('feature_used', { feature }, isPrivate);
+const page = await detectActivePage(activeTab);
+trackEvent('popup_opened', { page_state: page.kind === 'course' ? 'ready' : page.pageState }, isPrivate);
 let courses: ProcessingState[] = [];
 let loops = new Map<number, Tab>();
 let lastStatuses = '';
@@ -365,6 +457,7 @@ async function refresh() {
 		renderCourse(page, state, loops.get(page.courseId) ?? null);
 	}
 	renderList();
+	renderReport();
 }
 
 // Refreshes run one at a time, so an older one cannot finish after a newer one and show stale data.
@@ -390,6 +483,7 @@ browser.storage.onChanged.addListener((changes, area) => {
 });
 
 els.help.addEventListener('click', () => {
+	trackFeature('help');
 	void browser.tabs.create({ url: browser.runtime.getURL('/welcome.html') });
 });
 
@@ -399,13 +493,20 @@ if (page.kind === 'course') {
 	// While pausing, the loop may be in another tab (Pause reaches every tab). Resume must go to
 	// that loop: sent to the active tab, it would start a second loop on the same course, and the
 	// two would overwrite each other's progress. With no loop anywhere, the active tab resumes.
-	els.resume.addEventListener('click', () =>
-		sendToTab(loops.get(page.courseId)?.id ?? page.tabId, { action: 'RESUME', courseId: page.courseId }),
-	);
-	els.pause.addEventListener('click', () => pauseEverywhere(page.courseId));
+	els.resume.addEventListener('click', () => {
+		// On a finished course this button is "Retry N failed".
+		trackFeature(current()?.status === 'completed' ? 'retry_failed' : 'resume');
+		void sendToTab(loops.get(page.courseId)?.id ?? page.tabId, { action: 'RESUME', courseId: page.courseId });
+	});
+	els.pause.addEventListener('click', () => {
+		trackFeature('pause');
+		void pauseEverywhere(page.courseId);
+	});
 	els.saveZip.addEventListener('click', () => {
 		const state = current();
-		if (state) void saveZip(state);
+		if (!state) return;
+		trackFeature('save_zip');
+		void saveZip(state);
 	});
 	els.switchTab.addEventListener('click', async () => {
 		const tab = loops.get(page.courseId);

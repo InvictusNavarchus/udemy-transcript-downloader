@@ -8,5 +8,7 @@ export default defineConfig({
 		// Node by default; DOM-dependent test files opt in with `// @vitest-environment happy-dom`.
 		environment: 'node',
 		include: ['test/**/*.test.ts'],
+		// It reads import.meta.env, which only exists in files that Vite processes.
+		server: { deps: { inline: ['@wxt-dev/analytics'] } },
 	},
 });

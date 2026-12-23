@@ -9,9 +9,11 @@
 		"dev:firefox": "wxt -b firefox --mv3",
 		"build": "wxt build",
 		"build:firefox": "wxt build -b firefox --mv3",
+		"build:test": "wxt build --mode test",
+		"build:test:firefox": "wxt build -b firefox --mv3 --mode test",
 		"zip": "wxt zip",
 		"zip:firefox": "wxt zip -b firefox --mv3",
-		"compile": "tsc --noEmit",
+		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
 		"test:watch": "vitest",
 		"postinstall": "wxt prepare",
@@ -35,6 +37,7 @@
 		"wxt": "^0.21.5"
 	},
 	"dependencies": {
+		"@wxt-dev/analytics": "^0.5.9",
 		"fflate": "^0.8.3"
 	}
 }

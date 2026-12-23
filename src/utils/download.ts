@@ -1,15 +1,19 @@
+import { durationRange, finishedOutcome, lectureCount } from '@/utils/download-report';
+import { type ErrorKind, errorKind, withKind } from '@/utils/errors';
 import { generateZip } from '@/utils/file-generator';
 import { badgeFor, failedLectures } from '@/utils/status';
 import { courseState } from '@/utils/storage';
-import type { BackgroundMessage, CaptionLanguage, ProcessingState } from '@/utils/types';
+import type { BackgroundMessage, CaptionLanguage, ProcessingState, UdemyCurriculumItem } from '@/utils/types';
 import {
 	courseTitleFromDocumentTitle,
 	fetchCurriculum,
 	fetchTranscript,
 	getCourseId,
 	isVideoLecture,
+	type TranscriptResult,
 	transcriptMarkdown,
 } from '@/utils/udemy-api';
+import type { Track } from '@/utils/usage-events';
 
 type Updater = (patch: Partial<ProcessingState>) => Promise<void>;
 /**
@@ -38,8 +42,9 @@ type Run = { mode: 'start'; language: CaptionLanguage } | { mode: 'resume'; cour
  * The download loop of one tab: fetches the course's transcripts lecture by lecture, saving
  * progress after each so the download survives a pause or a closed tab, then zips them.
  * A factory rather than module state, so each content script (and each test) has its own.
+ * @param track - Reports usage data. Must neither throw nor wait
  */
-export const createDownloader = () => {
+export const createDownloader = (track: Track) => {
 	// One object rather than separate flags, so "is a loop running" and its details cannot disagree.
 	let active: ActiveDownload | null = null;
 
@@ -64,6 +69,11 @@ export const createDownloader = () => {
 		} catch (e) {
 			// No course to record the error against; the popup only offers Start on a player page.
 			console.error(e);
+			if (run.mode === 'start') {
+				const ids = { download_id: crypto.randomUUID(), language: run.language.code };
+				track('download_started', ids);
+				track('download_finished', { ...ids, result: 'error', error_kind: errorKind(e), duration: '<1m' });
+			}
 			return;
 		}
 		// The popup sent Resume for the course it saw on this page; if the page has moved to
@@ -81,6 +91,7 @@ export const createDownloader = () => {
 
 	const runDownload = async (run: Run, download: ActiveDownload) => {
 		const { courseId } = download;
+		const startedAt = Date.now();
 		const store = courseState(courseId);
 		const saved = await store.getValue();
 		const courseTitle = courseTitleFromDocumentTitle(document.title);
@@ -103,7 +114,11 @@ export const createDownloader = () => {
 		let badgeKey = '';
 		const update: Updater = async (patch) => {
 			state = { ...state, ...patch, lastUpdated: Date.now() };
-			await store.setValue(state);
+			try {
+				await store.setValue(state);
+			} catch (e) {
+				throw withKind(e, 'storage');
+			}
 			// Progress on the toolbar icon, sent only when it changes (most saves change only the task).
 			const badge = badgeFor(state);
 			if (`${badge.text}|${badge.color}` !== badgeKey) {
@@ -116,6 +131,13 @@ export const createDownloader = () => {
 		};
 		download.update = update;
 
+		// A download saved by a version without IDs gets one when it is resumed.
+		const downloadId = (run.mode === 'resume' && saved?.downloadId) || crypto.randomUUID();
+		const usageIds = () => ({ download_id: downloadId, language: state.language });
+		const trackStarted = (curriculum: UdemyCurriculumItem[]) =>
+			track('download_started', { ...usageIds(), lectures: lectureCount(curriculum.filter(isVideoLecture).length) });
+		const lectureErrors: ErrorKind[] = [];
+
 		try {
 			// --- Initialization Phase ---
 			// Resume continues saved progress, whatever the status: after a pause or interruption, after
@@ -125,16 +147,24 @@ export const createDownloader = () => {
 				await update({
 					status: 'running',
 					courseTitle,
+					downloadId,
 					// A Resume that has to start over keeps the language of the earlier run.
 					...(run.mode === 'start' && { language: run.language.code, languageLabel: run.language.label }),
 					totalLectures: 0,
 					completedLectures: 0,
 					currentTask: 'Fetching Curriculum...',
+					errorKind: undefined,
 					logs: [],
 					curriculum: [],
 				});
 
-				const curriculum = await fetchCurriculum(courseId);
+				let curriculum: UdemyCurriculumItem[] = [];
+				try {
+					curriculum = await fetchCurriculum(courseId);
+				} finally {
+					// Also when the list could not be loaded: that is a download that failed, not one that never was.
+					trackStarted(curriculum);
+				}
 				await update({
 					totalLectures: curriculum.filter(isVideoLecture).length,
 					currentTask: 'Starting download...',
@@ -142,7 +172,7 @@ export const createDownloader = () => {
 					curriculum,
 				});
 			} else {
-				await update({ status: 'running', currentTask: 'Resuming...' });
+				await update({ status: 'running', currentTask: 'Resuming...', downloadId, errorKind: undefined });
 			}
 
 			const curriculum = [...state.curriculum];
@@ -168,11 +198,12 @@ export const createDownloader = () => {
 				// Only the fetch is guarded here. A failed progress save is a storage problem (e.g. the
 				// quota), not a transcript problem: it propagates and stops the run with an error
 				// instead of replacing an already-fetched transcript with a failure placeholder.
-				let markdown: string;
+				let result: TranscriptResult;
 				try {
-					markdown = transcriptMarkdown(await fetchTranscript(courseId, item.id, state.language), state.languageLabel);
+					result = await fetchTranscript(courseId, item.id, state.language);
 				} catch (err) {
 					console.error(err);
+					lectureErrors.push(errorKind(err));
 					// Leave the lecture incomplete so Resume or Retry fetches it again, and mark the gap in
 					// the ZIP rather than leaving the lecture out silently.
 					const reason = err instanceof Error ? err.message : String(err);
@@ -183,7 +214,8 @@ export const createDownloader = () => {
 				}
 
 				item.isCompleted = true;
-				item.markdownContent = markdown;
+				item.markdownContent = transcriptMarkdown(result, state.languageLabel);
+				item.noTranscript = result.kind !== 'transcript' || !result.markdown;
 				delete item.failedReason;
 
 				// 3. Save State (Recoverability)
@@ -192,22 +224,41 @@ export const createDownloader = () => {
 
 			// --- Finalization ---
 			await update({ currentTask: 'Zipping files...' });
-			await generateZip(curriculum, state.courseTitle);
+			try {
+				await generateZip(curriculum, state.courseTitle);
+			} catch (e) {
+				throw withKind(e, 'zip');
+			}
 
 			const failed = failedLectures(curriculum).length;
+			const outcome = finishedOutcome(curriculum, lectureErrors);
 			await update({
 				status: 'completed',
+				errorKind: outcome.error_kind,
 				currentTask:
 					failed > 0
 						? `Download Finished. ${failed} lecture(s) failed and are marked in the ZIP.`
 						: 'Download Finished',
 				logs: [...state.logs, failed > 0 ? `Finished with ${failed} failed lecture(s)` : 'Finished'],
 			});
+			track('download_finished', {
+				...usageIds(),
+				...outcome,
+				duration: durationRange(Date.now() - startedAt),
+			});
 		} catch (e) {
 			console.error(e);
+			// Before saving the error, which fails too if storage is the problem.
+			track('download_finished', {
+				...usageIds(),
+				result: 'error',
+				error_kind: errorKind(e),
+				duration: durationRange(Date.now() - startedAt),
+			});
 			const reason = e instanceof Error ? e.message : String(e);
 			await update({
 				status: 'error',
+				errorKind: errorKind(e),
 				currentTask: `Error: ${reason}`,
 				logs: [...state.logs, `Stopped: ${reason}`],
 			});

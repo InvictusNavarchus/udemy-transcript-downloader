@@ -42,29 +42,31 @@ How to set up, test and release the extension, and how it works inside. For what
 - `src/entrypoints/`: the content script, background script, popup and welcome page. WXT builds the manifest from them
 - `src/utils/`: everything else, including the Udemy API client, the download loop and ZIP generation. The tests cover this directory
 - `scripts/smoke-test.js`: console check against the live Udemy API
-- `test/fixtures/`: trimmed snapshots of real Udemy responses; `test/utils/`: Vitest tests for `src/utils`
+- `test/fixtures/`: trimmed snapshots of real Udemy responses; `test/utils/` and `test/entrypoints/`: Vitest tests for the matching folders in `src`
 
 ## Available Commands
 
-| Command                 | Purpose                                             |
-| ----------------------- | --------------------------------------------------- |
-| `bun run dev`           | Start development with live reloading (Chrome/Edge) |
-| `bun run dev:firefox`   | Start development for Firefox with MV3              |
-| `bun run build`         | Build extension for production (Chrome/Edge)        |
-| `bun run build:firefox` | Build extension for Firefox                         |
-| `bun run zip`           | Create distributable ZIP (Chrome/Edge)              |
-| `bun run zip:firefox`   | Create distributable ZIP (Firefox)                  |
-| `bun run compile`       | Type-check TypeScript (no emit)                     |
-| `bun run test`          | Run the Vitest suite once                           |
-| `bun run test:watch`    | Run Vitest in watch mode                            |
-| `bun run release`       | Cut a release (see [Releasing](#releasing))         |
+| Command                      | Purpose                                                      |
+| ---------------------------- | ------------------------------------------------------------ |
+| `bun run dev`                | Start development with live reloading (Chrome/Edge)          |
+| `bun run dev:firefox`        | Start development for Firefox with MV3                       |
+| `bun run build`              | Build extension for production (Chrome/Edge)                 |
+| `bun run build:firefox`      | Build extension for Firefox                                  |
+| `bun run build:test`         | Production-like build that sends no usage data (Chrome/Edge) |
+| `bun run build:test:firefox` | The same for Firefox                                         |
+| `bun run zip`                | Create distributable ZIP (Chrome/Edge)                       |
+| `bun run zip:firefox`        | Create distributable ZIP (Firefox)                           |
+| `bun run typecheck`          | Type-check TypeScript (no emit)                              |
+| `bun run test`               | Run the Vitest suite once                                    |
+| `bun run test:watch`         | Run Vitest in watch mode                                     |
+| `bun run release`            | Cut a release (see [Releasing](#releasing))                  |
 
 ## Type Checking
 
 Always check for type errors when making changes:
 
 ```bash
-bun run compile
+bun run typecheck
 ```
 
 ## Testing
@@ -88,11 +90,28 @@ The extension has three parts, which talk through messages and extension storage
 
 - **Content script** (`content.ts`) runs the download in the course's tab. It reads the course ID from the page, fetches the curriculum, then fetches each lecture's captions, converts them from VTT to Markdown and saves progress after every lecture, so a closed tab can resume from the last completed one. When all lectures are done, it builds the ZIP. It runs on every course page (`*://www.udemy.com/course/*`), not only the player, because Udemy moves between course pages without full page loads and a content script is only injected on a full load.
 - **Popup** (`popup/main.ts`) shows the state it reads from storage, updating as it changes, and sends the content script Start, Pause and Resume messages. A course whose status is still running while no open tab reports a running download is shown as Interrupted.
-- **Background** (`background.ts`) sets the toolbar badge for the content script, which cannot use the action API itself. On install or update it removes the single shared state older versions saved, and on fresh install it opens the welcome page (`welcome/index.html`).
+- **Background** (`background.ts`) sets the toolbar badge for the content script, which cannot use the action API itself. On install or update it removes the single shared state older versions saved. On fresh install it opens the welcome page (`welcome/index.html`), which also asks whether usage data may be sent; an update opens it once for users who were never asked.
 
 Each course has its own state (`local:course:<id>`), so different courses can download in different tabs. Only the tab running a download writes its state; Pause is a message to that tab.
 
 A failed request is never treated as "no transcript": the lecture stays unfinished, so Resume or Retry fetches it again.
+
+### Usage Data
+
+Opt-in usage data goes to a separate project, `extension-analytics` (a Cloudflare Worker). Its `design.md` is the contract: which events and fields exist, what must never be sent, and how deletion works. Change it, and deploy the Worker, before changing what the extension sends.
+
+- `utils/extension-analytics.ts`: the user's choice, the install ID, sending and deleting. It has nothing specific to this extension, so other extensions can copy it.
+- `utils/usage-events.ts`: the events this extension sends.
+- `app.config.ts`: the app name and the Worker's URL.
+
+Events pass through [`@wxt-dev/analytics`](https://wxt.dev/analytics), which forwards them to the background script. The module attaches the page's URL and title to every event and would create a user ID before the user is asked. `extension-analytics.ts` leaves out the first and prevents the second, and tests cover both. Don't use the module's `autoTrack()`: it sends the text and links of clicked elements.
+
+Only production builds send to the real server, so use one of these while developing:
+
+- `bun run dev` and `bun run build:test` send nothing, even after clicking Allow. A test build is optimized like a release. It goes to its own folder in `.output/` and is named "(Test)", so it can be installed next to the real extension.
+- To try usage data against a local Worker, set its address for either command, e.g. `WXT_ANALYTICS_URL=http://localhost:8787 bun run build:test`. Production builds ignore it.
+
+If you click Allow in a production build while testing, click **Delete my data** before removing it.
 
 ### Udemy Endpoints
 

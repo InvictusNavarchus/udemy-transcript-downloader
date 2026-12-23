@@ -9,6 +9,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - A welcome page opens on first install explaining how to pin the toolbar icon and start a download, and can be reopened anytime from the `?` button in the popup.
+- The extension can send the developer usage data, such as whether downloads work, if you allow it. It asks on the welcome page, which opens once after this update (on Firefox, only from version 140). Nothing is sent unless you click **Allow**, and course names and your Udemy account are never included. The popup has a switch to turn it off and a **Delete my data** button.
+- When a download fails or the popup can't read a course page, **Report this problem** opens a GitHub issue with the kind of error, the extension version and your browser filled in. You can edit it before you submit it.
+
+### Fixed
+
+- If Udemy changed how it sends lectures or captions, a download could finish normally with "[No Transcript Available]" for every lecture. It now shows an error saying the extension may need an update.
+- If the popup could not read the course on a course player page, it told you to open the course player, where you already were. It now suggests reloading the page and says the extension may need an update.
+- When a course's caption languages could not be loaded, for example without a connection, the language list said "no captions found in the first lectures". It now says "could not load the languages", and opening the popup again retries.
+- When **Save ZIP** failed, the popup showed nothing. It now shows an error. A download could also stay at "Zipping files..." forever if the browser could not create the file; it now stops with an error, and **Resume** tries again.
 
 ## [0.2.0] - 2026-11-22
 

@@ -44,28 +44,22 @@ export const generateZip = async (curriculum: UdemyCurriculumItem[], courseTitle
 	// Add merged file
 	zipData[`${cleanTitle}_Full.md`] = stringToBuffer(mergedContent);
 
-	// Zipping with Promise wrapper for proper async flow
-	return new Promise<void>((resolve, reject) => {
-		zip(zipData, { level: 6 }, (err, data) => {
-			if (err) {
-				reject(err);
-				return;
-			}
-
-			// Trigger Download
-			const blob = new Blob([new Uint8Array(data)], { type: 'application/zip' });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = `${cleanTitle}_Transcripts.zip`;
-			document.body.appendChild(a);
-			a.click();
-			document.body.removeChild(a);
-			// The click only starts the download; revoking the URL in the same tick can cancel it in
-			// some browsers (notably older Firefox). Free the blob once the download has had time to start.
-			setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
-
-			resolve();
-		});
+	// Only the zipping itself belongs in the callback: an error thrown there would not reject the
+	// promise, and the caller would wait forever.
+	const data = await new Promise<Uint8Array>((resolve, reject) => {
+		zip(zipData, { level: 6 }, (err, zipped) => (err ? reject(err) : resolve(zipped)));
 	});
+
+	// Trigger Download
+	const blob = new Blob([new Uint8Array(data)], { type: 'application/zip' });
+	const url = URL.createObjectURL(blob);
+	const a = document.createElement('a');
+	a.href = url;
+	a.download = `${cleanTitle}_Transcripts.zip`;
+	document.body.appendChild(a);
+	a.click();
+	document.body.removeChild(a);
+	// The click only starts the download; revoking the URL in the same tick can cancel it in
+	// some browsers (notably older Firefox). Free the blob once the download has had time to start.
+	setTimeout(() => URL.revokeObjectURL(url), REVOKE_DELAY_MS);
 };

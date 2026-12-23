@@ -2,7 +2,7 @@ pre-commit:
   piped: true
   jobs:
     - name: typecheck
-      run: bun run compile
+      run: bun run typecheck
 
     - name: biome-format
       run: bun run check:fix --linter-enabled=false --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}

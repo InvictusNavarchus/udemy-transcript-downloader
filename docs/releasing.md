@@ -21,13 +21,15 @@ Preparing a release (writing the changelog, choosing the version, previewing) is
 3. **Check and preview** (agent or human):
 
    ```bash
-   bun run compile && bun run test
+   bun run typecheck && bun run test
    bun run release minor --dry-run   # or patch
    ```
 
    Commit the changelog first: release-it refuses to run on a dirty working tree, even as a dry run. The dry run shows the new version, the release notes (the `[Unreleased]` section), and every command the real run would execute, and changes nothing. It does **not** run the hooks, so it does not type-check, test or build; that is why the first line is there. It fails if `[Unreleased]` is empty.
 
 4. **Run the live smoke test** (human). Udemy's API can change without notice, and only a browser logged in to Udemy can check it: follow "Live smoke test" in the Testing section of [docs/development.md](development.md#testing).
+
+   Also check that the usage data server is up: the [privacy page](https://extension-analytics.navarchus.dev/privacy/udemy-transcript) must open, because the welcome page and README link to it. If this release sends new events or values, deploy the Worker that accepts them first; it rejects anything it doesn't know.
 
 5. **Release** (human):
 
@@ -45,7 +47,7 @@ Preparing a release (writing the changelog, choosing the version, previewing) is
 
 [`.release-it.json`](../.release-it.json) configures [release-it](https://github.com/release-it/release-it) and its [keep-a-changelog plugin](https://github.com/release-it/keep-a-changelog). `bun run release` reads a GitHub token from `gh auth token` and runs, in order:
 
-1. **Checks:** on `master`, clean working tree, then `bun run compile` and `bun run test`. A failure stops the release before anything changes.
+1. **Checks:** on `master`, clean working tree, then `bun run typecheck` and `bun run test`. A failure stops the release before anything changes.
 2. **Version bump** in `package.json`. WXT copies it into both manifests, so nothing else holds a version.
 3. **Changelog rollover:** `## [Unreleased]` becomes `## [0.3.0] - <date>`, a fresh empty `## [Unreleased]` goes above it, and the compare links at the bottom gain a line for the new version.
 4. **Build:** `bun run zip` and `bun run zip:firefox` write `.output/udemy-transcript-downloader-<version>-chrome.zip` and `-firefox.zip`. The Firefox build also writes a `-sources.zip`, which is not attached to the release (GitHub offers the tagged source already) but is what Firefox Add-ons asks for if the extension is ever submitted there.
